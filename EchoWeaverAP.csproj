@@ -70,23 +70,10 @@
 
   <Target Name="ZipPublishOutput" AfterTargets="Publish">
     <PropertyGroup>
-      <StagingDir>$(IntermediateOutputPath)ZipStaging/</StagingDir>
       <PackageDir>$(PublishDir)../package</PackageDir>
       <PackagePath>$(PackageDir)/$(AssemblyName).zip</PackagePath>
     </PropertyGroup>
-
-    <ItemGroup>
-      <OutputFiles Include="$(PublishDir)**/*" />
-    </ItemGroup>
-
-    <!-- Ensure a clean staging directory. -->
-    <RemoveDir Directories="$(StagingDir)" />
-    <MakeDir Directories="$(StagingDir)$(AssemblyName)" />
-    <Copy SourceFiles="@(OutputFiles)" DestinationFolder="$(StagingDir)$(AssemblyName)" />
-
     <MakeDir Directories="$(PackageDir)" />
-    <ZipDirectory SourceDirectory="$(StagingDir)" DestinationFile="$(PackagePath)" Overwrite="true" />
-
-    <RemoveDir Directories="$(StagingDir)" />
+    <ZipDirectory SourceDirectory="$(PublishDir)" DestinationFile="$(PackagePath)" Overwrite="true" />
   </Target>
 </Project>
