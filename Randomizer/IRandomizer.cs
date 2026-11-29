@@ -12,6 +12,11 @@ namespace EchoWeaverAP.Randomizer;
 public interface IRandomizer
 {
     /// <summary>
+    /// Value to pass to `TryReceiveItem` the first time it's called.
+    /// </summary>
+    const int InitialReceiveItemToken = 0;
+
+    /// <summary>
     /// Whether the Randomizer instance is initialized and ready for the game to start.
     /// </summary>
     bool Initialized { get; }
@@ -22,11 +27,6 @@ public interface IRandomizer
     event Action OnInitialized;
 
     /// <summary>
-    /// Fires when an item has been received. `LocationId` will be set if item originated from a location in the current world. Duplicate events are possible.
-    /// </summary>
-    event Action<(long ItemId, long? LocationId)> OnItemReceived;
-
-    /// <summary>
     /// Fires when a location has been checked remotely (e.g. due to `!collect` being run on the server). Duplicate events are possible.
     /// </summary>
     event Action<long> OnLocationCheckedRemotely;
@@ -35,6 +35,11 @@ public interface IRandomizer
     /// Records that a location has been checked.
     /// </summary>
     void MarkLocationChecked(long locationId);
+
+    /// <summary>
+    /// Receives the next pending item from the Archipelago server.
+    /// </summary>
+    bool TryReceiveItem(ref int token, out long itemId, out long? locationId);
 
     /// <summary>
     /// Populates the item found at a location (if randomized).

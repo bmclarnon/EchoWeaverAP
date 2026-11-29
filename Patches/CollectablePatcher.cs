@@ -8,6 +8,8 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
+using EchoWeaverAP.Randomizer;
+using geode;
 
 namespace EchoWeaverAP.Patches;
 
@@ -212,6 +214,52 @@ public class CollectablePatcher
     }
 
     /// <summary>
+    /// Gives items from the Archipelago server to the player.
+    /// </summary>
+    [HarmonyPatch(typeof(GameManager))]
+    [HarmonyPatch("Update")]
+    public static class GameManager_Update_Patch
+    {
+        private const string TokenSaveId = "APReceivedItemToken";
+
+        static void Postfix()
+        {
+            // Only check for items if the player is ready to receive an item.
+            if (!OverlayManager.AnyOverlayOpen &&
+                !GameplayInputManager.Instance.IsLocked &&
+                GameManager.Player?.IsGrounded == true &&
+                GameManager.Player?.InWarpSequence == false &&
+                !GameManager.InstantZoneTransitionLock.Locked)
+            {
+                var token = PlayerData.Instance.VariableSaveData.GetInt(TokenSaveId, IRandomizer.InitialReceiveItemToken);
+                if (Plugin.Randomizer.TryReceiveItem(ref token, out long itemId, out long? locationId))
+                {
+                    PlayerData.Instance.VariableSaveData.SetInt(TokenSaveId, token);
+                    if (!s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
+                    {
+                        Plugin.Logger.LogWarning($"Received unsupported ItemId {itemId}");
+                        return;
+                    }
+                    if (locationId != null && s_locationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
+                        PlayerData.Instance.VariableSaveData.GetBool(saveId, false))
+                    {
+                        Plugin.Logger.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
+                        return;
+                    }
+
+                    Plugin.Logger.LogInfo($"Received {keyItem} from server.");
+                    var (success, firstTime) = PlayerData.AddItemToPlayer(keyItem);
+                    if (success)
+                    {
+                        Collectable.OpenPopupOverlay(keyItem, firstTime);
+                        GameManager.SavePlayerData(true);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Adds localized strings for newly used KeyItems.
     /// </summary>
     [HarmonyPatch(typeof(GameCopy))]
@@ -278,7 +326,6 @@ public class CollectablePatcher
             return Collectable_OpenPopupOverlay1_Patch.CurrentOverride?.Description ?? itemInfo.PopupDescription;
         }
     }
-
 
     /// <summary>
     /// Adds item receipt overlays for new key items.

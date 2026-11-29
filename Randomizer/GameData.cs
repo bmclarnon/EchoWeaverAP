@@ -18,7 +18,6 @@ class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, D
     public ReadOnlyDictionary<string, object> SlotData = new(slotData);
     public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string Description)> ScoutedLocations = new(scoutedLocations);
     public HashSet<long> CheckedLocations = [];
-    public int LastProcessedItemIndex = -1;
     public bool GoalAchieved = false;
 
     [JsonIgnore]

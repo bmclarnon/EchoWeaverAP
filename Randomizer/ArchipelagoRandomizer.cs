@@ -19,7 +19,6 @@ public class ArchipelagoRandomizer : IRandomizer
 {
     public bool Initialized { get { return _gameData != null; } }
     public event Action OnInitialized;
-    public event Action<(long ItemId, long? LocationId)> OnItemReceived;
     public event Action<long> OnLocationCheckedRemotely;
     public event Action<string> OnConnectionStatusChange;
 
@@ -141,7 +140,6 @@ public class ArchipelagoRandomizer : IRandomizer
                         return;
                     }
                     _session = session;
-                    _session.Items.ItemReceived += OnArchipelagoItemReceived;
                     _session.Locations.CheckedLocationsUpdated += OnCheckedLocationsUpdated;
                     OnConnectionStatusChange?.Invoke("Connected");
                     SaveAsync();
@@ -187,7 +185,6 @@ public class ArchipelagoRandomizer : IRandomizer
     public void Disconnect()
     {
         _session?.Socket.DisconnectAsync();
-        _session?.Items.ItemReceived -= OnArchipelagoItemReceived;
         _session?.Locations.CheckedLocationsUpdated -= OnCheckedLocationsUpdated;
         _session?.Socket.ErrorReceived -= OnErrorReceived;
         _session?.Socket.SocketClosed -= OnSocketClosed;
@@ -206,6 +203,22 @@ public class ArchipelagoRandomizer : IRandomizer
                 _session.Locations.CompleteLocationChecksAsync([locationId]);
             }
         }
+    }
+
+    public bool TryReceiveItem(ref int token, out long itemId, out long? locationId)
+    {
+        if (token < _session?.Items.Index)
+        {
+            var item = _session.Items.AllItemsReceived[token];
+            ++token;
+            itemId = item.ItemId;
+            locationId = item.Player == _session?.Players.ActivePlayer ? item.LocationId : null;
+            return true;
+        }
+
+        itemId = default;
+        locationId = default;
+        return false;
     }
 
     public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string description)
@@ -271,25 +284,6 @@ public class ArchipelagoRandomizer : IRandomizer
         Disconnect();
         _gameData = null;
         SaveAsync();
-    }
-
-    private void OnArchipelagoItemReceived(ReceivedItemsHelper items)
-    {
-        ThreadingHelper.Instance.StartSyncInvoke(() =>
-        {
-            bool saveNeeded = false;
-            while (_gameData.LastProcessedItemIndex < _session?.Items.Index)
-            {
-                var item = _session.Items.AllItemsReceived[_gameData.LastProcessedItemIndex];
-                OnItemReceived?.Invoke((item.ItemId, item.Player == _session?.Players.ActivePlayer ? item.LocationId : null));
-                ++_gameData.LastProcessedItemIndex;
-                saveNeeded = true;
-            }
-            if (saveNeeded)
-            {
-                SaveAsync();
-            }
-        });
     }
 
     private void OnCheckedLocationsUpdated(ReadOnlyCollection<long> newCheckedLocations)

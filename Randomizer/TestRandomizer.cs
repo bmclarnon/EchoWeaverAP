@@ -10,10 +10,16 @@ public class TestRandomizer : IRandomizer
 {
     public bool Initialized { get; } = true;
     public event Action OnInitialized { add { } remove { } }
-    public event Action<(long ItemId, long? LocationId)> OnItemReceived { add { } remove { } }
     public event Action<long> OnLocationCheckedRemotely { add { } remove { } }
 
     public void MarkLocationChecked(long locationId) { }
+
+    public bool TryReceiveItem(ref int token, out long itemId, out long? locationId)
+    {
+        itemId = default;
+        locationId = default;
+        return false;
+    }
 
     public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string description)
     {
