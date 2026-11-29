@@ -15,6 +15,7 @@
     <Deterministic>true</Deterministic>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
