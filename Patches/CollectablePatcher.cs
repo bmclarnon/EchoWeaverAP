@@ -587,7 +587,15 @@ public class CollectablePatcher
             ?? throw new FileNotFoundException($"Could not find embedded resource: {resourceName}");
 
         var buffer = new byte[stream.Length];
-        stream.Read(buffer, 0, buffer.Length);
+        for (int totalRead = 0; totalRead < buffer.Length;)
+        {
+            int read = stream.Read(buffer, totalRead, buffer.Length - totalRead);
+            if (read == 0)
+            {
+                throw new EndOfStreamException();
+            }
+            totalRead += read;
+        }
         var texture = new Texture2D(width, height, TextureFormat.DXT1, false);
         ImageConversion.LoadImage(texture, buffer);
         return s_spriteCache[resourceName] = Sprite.Create(
