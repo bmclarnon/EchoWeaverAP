@@ -64,7 +64,7 @@ public class RiftPatcher
     {
         private const string MonitoringAndObservationRift = "/Monitoring & Observation/Readables/Echo Rift - Keycode/822531c5";
         private const string MonitoringAndObservationConsole = "console image - normal";
-        private const string StartingRoomConsole = "/Vault Entrance(Clone)/Widgets/Readable - Console (Closing Door)";
+        private const string VaultDoorConsole = "/Vault Entrance(Clone)/Widgets/Readable - Console (Closing Door)";
 
         private static readonly AccessTools.FieldRef<Readable, string> s_copyIdPrefixRef =
             AccessTools.FieldRefAccess<Readable, string>("copyIDPrefix");
@@ -80,12 +80,20 @@ public class RiftPatcher
             if (__instance.GetComponent<SaveID>()?.ID != MonitoringAndObservationRift) return;
 
             var originalConsole = __instance.transform.Find(MonitoringAndObservationConsole) ?? throw new InvalidOperationException($"Failed to find {MonitoringAndObservationConsole}");
+            // If the object was already updated, short-circuit.
             if (originalConsole.transform.localScale == Vector3.zero) return;
-            originalConsole.transform.localScale = Vector3.zero;
 
-            var console = GameObject.Instantiate(GameObject.Find(StartingRoomConsole) ?? throw new InvalidOperationException($"Failed to find {StartingRoomConsole}"), __instance.transform.parent);
+            var consoleToCopy = GameObject.Find(VaultDoorConsole);
+            // Monitoring & Observation is loaded when in the room(s) below the
+            // start room, but there aren't any console objects loaded. Since
+            // any path to Monitoring & Observation results in it being unloaded
+            // again, we can return early.
+            if (consoleToCopy == null) return;
+
+            var console = GameObject.Instantiate(consoleToCopy, __instance.transform.parent);
             console.transform.position = originalConsole.position;
             console.transform.Find("flip-parent").localScale = new Vector3(1f, 1f, -1f);
+            originalConsole.transform.localScale = Vector3.zero;
 
             Readable readable = console.GetComponent<Readable>();
             s_copyIdPrefixRef(readable) = "RIFT_INTROELEVATORCODE_MERGED";
