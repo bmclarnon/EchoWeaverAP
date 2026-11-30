@@ -18,6 +18,14 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- Enable plandomizer on `-p:plando="path/to/file"` -->
+  <PropertyGroup Condition="'$(plando)' != ''">
+    <DefineConstants>$(DefineConstants);PLANDOMIZER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(plando)' != ''">
+    <AssemblyMetadata Include="PlandomizerData" Value="$([System.IO.File]::ReadAllText($(plando)).Trim())" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Archipelago.MultiClient.Net" Version="6.7.1" />
     <PackageReference Include="Archipelago.MultiClient.Net.Analyzers" Version="2.*" PrivateAssets="all" />
