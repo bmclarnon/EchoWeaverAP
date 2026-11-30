@@ -12,11 +12,12 @@ namespace EchoWeaverAP.Randomizer;
 
 public class Plandomizer : IRandomizer
 {
-    public bool Initialized => _gameData != null;
+    public bool Initialized => _gameData != null && _starterItems != null;
     public event Action OnInitialized { add { } remove { } }
     public event Action<long> OnLocationCheckedRemotely { add { } remove { } }
 
-    private readonly GameData _gameData;
+    private readonly GameData _gameData = null;
+    private readonly long[] _starterItems = null;
 
     public Plandomizer()
     {
@@ -26,18 +27,22 @@ public class Plandomizer : IRandomizer
                 .GetCustomAttributes<AssemblyMetadataAttribute>()
                 .FirstOrDefault(a => a.Key == "PlandomizerData")?.Value
                 ?? throw new InvalidOperationException("Could not find PlandomizerData");
-            var data = JsonConvert.DeserializeObject<Dictionary<string, JToken>>(json);
-            var slotData = data["SlotData"].ToObject<Dictionary<string, object>>();
-            var scoutedLocations = data["Locations"].ToObject<Dictionary<long, long>>().ToDictionary(
+            var data = JsonConvert.DeserializeObject<Dictionary<string, JToken>>(json)
+                ?? throw new InvalidOperationException("Plandomizer data is invalid");
+            var slotData = data["SlotData"].ToObject<Dictionary<string, object>>()
+                ?? throw new InvalidOperationException("SlotData is invalid");
+            var scoutedLocations = data["Locations"].ToObject<Dictionary<long, long>>()?.ToDictionary(
                 e => e.Key,
                 e => (ItemId: e.Value, Importance: ItemImportance.Useful, Description: (string)null)
-            );
+            )
+                ?? throw new InvalidOperationException("Locations is invalid");
             _gameData = new GameData(string.Empty, 0, slotData, scoutedLocations);
+            _starterItems = data["StarterItems"].ToObject<long[]>()
+                ?? throw new InvalidOperationException("StarterItems is invalid");
         }
         catch (Exception e)
         {
             Plugin.Logger.LogError($"Failed to load Plandomizer data: {e}");
-            _gameData = null;
         }
     }
 
@@ -45,6 +50,14 @@ public class Plandomizer : IRandomizer
 
     public bool TryReceiveItem(ref int token, out long itemId, out long? locationId)
     {
+        if (token < _starterItems?.Length)
+        {
+            itemId = _starterItems[token];
+            locationId = null;
+            ++token;
+            return true;
+        }
+
         itemId = default;
         locationId = default;
         return false;
