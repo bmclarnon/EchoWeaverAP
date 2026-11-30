@@ -17,7 +17,12 @@ namespace EchoWeaverAP;
 public class Plugin : BaseUnityPlugin
 {
     internal static new ManualLogSource Logger;
-    internal static IRandomizer Randomizer { get; } = new ArchipelagoRandomizer();
+    internal static IRandomizer Randomizer { get; } =
+#if PLANDOMIZER
+        new Plandomizer();
+#else
+        new ArchipelagoRandomizer();
+#endif
 
     private ConfigEntry<string> _serverAddress;
     private ConfigEntry<string> _user;
