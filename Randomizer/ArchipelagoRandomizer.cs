@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Archipelago.MultiClient.Net;
+using Archipelago.MultiClient.Net.BounceFeatures.DeathLink;
 using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.MessageLog.Messages;
 using Archipelago.MultiClient.Net.MessageLog.Parts;
@@ -24,11 +25,28 @@ public class ArchipelagoRandomizer : IRandomizer
     public bool Initialized { get { return _gameData != null; } }
     public event Action OnInitialized;
     public event Action<long> OnLocationCheckedRemotely;
+    public event Action OnDeathLinkReceived;
 
     public bool Connected { get { return _session?.Socket.Connected == true; } }
+    public bool EnableDeathLink
+    {
+        get; internal set
+        {
+            field = value;
+            if (value)
+            {
+                _deathLinkService?.EnableDeathLink();
+            }
+            else
+            {
+                _deathLinkService?.DisableDeathLink();
+            }
+        }
+    }
 
     private readonly Plugin _plugin;
     private ArchipelagoSession _session = null;
+    private DeathLinkService _deathLinkService = null;
     private GameData _gameData = null;
     private string _server = null;
     private string _user = null;
@@ -115,6 +133,7 @@ public class ArchipelagoRandomizer : IRandomizer
     private void Reconnect()
     {
         bool initialized = Initialized;
+        bool enableDeathLink = EnableDeathLink;
         string server = _server;
         string user = _user;
         string password = _password;
@@ -131,6 +150,7 @@ public class ArchipelagoRandomizer : IRandomizer
                     initialized ? ItemsHandlingFlags.RemoteItems : ItemsHandlingFlags.IncludeStartingInventory,
                     version: new Version(0, 6, 8),
                     password: password,
+                    tags: enableDeathLink ? ["DeathLink"] : [],
                     requestSlotData: !initialized);
             }
             catch (Exception e)
@@ -181,6 +201,8 @@ public class ArchipelagoRandomizer : IRandomizer
                     }
                     _session = session;
                     _session.Locations.CheckedLocationsUpdated += OnCheckedLocationsUpdated;
+                    _deathLinkService = session.CreateDeathLinkService();
+                    _deathLinkService?.OnDeathLinkReceived += OnDeathLinkReceivedHandler;
                     SaveAsync();
 
                     // Inform the server of any locations that were checked since the last sync.
@@ -211,6 +233,8 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public void Disconnect()
     {
+        _deathLinkService?.OnDeathLinkReceived -= OnDeathLinkReceivedHandler;
+        _deathLinkService = null;
         _session?.Socket.DisconnectAsync();
         _session?.Locations.CheckedLocationsUpdated -= OnCheckedLocationsUpdated;
         _session?.Socket.ErrorReceived -= OnErrorReceived;
@@ -305,6 +329,20 @@ public class ArchipelagoRandomizer : IRandomizer
         {
             _gameData.GoalAchieved = true;
             _session?.SetGoalAchieved();
+        }
+    }
+
+    public void SendDeathLink(string cause)
+    {
+        if (EnableDeathLink && _session != null)
+        {
+            string player = _session.Players.ActivePlayer.Alias;
+            if (cause != null)
+            {
+                cause = cause.Replace("{Player}", player);
+            }
+            Plugin.Logger.LogInfo($"Sending DeathLink with cause={cause}");
+            _deathLinkService?.SendDeathLink(new DeathLink(player, cause));
         }
     }
 
@@ -423,6 +461,14 @@ public class ArchipelagoRandomizer : IRandomizer
         {
             _session.Socket.SendPacketAsync(new SayPacket() { Text = message });
         }
+    }
+
+    private void OnDeathLinkReceivedHandler(DeathLink deathLink)
+    {
+        string msg = deathLink.Cause ?? $"{deathLink.Source} died.";
+        Plugin.Logger.LogInfo(msg);
+        _logOverlay?.LogMessage($"<color=yellow>{msg}</color>");
+        ThreadingHelper.Instance.StartSyncInvoke(() => { OnDeathLinkReceived?.Invoke(); });
     }
 
     private void SaveAsync()

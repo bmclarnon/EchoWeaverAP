@@ -32,6 +32,11 @@ public interface IRandomizer
     event Action<long> OnLocationCheckedRemotely;
 
     /// <summary>
+    /// Fires when a DeathLink event has been received and the player should be killed.
+    /// </summary>
+    event Action OnDeathLinkReceived;
+
+    /// <summary>
     /// Records that a location has been checked.
     /// </summary>
     void MarkLocationChecked(long locationId);
@@ -60,6 +65,12 @@ public interface IRandomizer
     /// Marks a goal as complete.
     /// </summary>
     void SetGoalAchieved(Goal goal);
+
+    /// <summary>
+    /// Sends a DeathLink event to other players.
+    /// </summary>
+    /// <param name="cause">Optional cause of the death. "{Player}" will be replaced with the player name.</param>
+    void SendDeathLink(string cause);
 
     /// <summary>
     /// Disconnects from the server and resets all persisted state.
