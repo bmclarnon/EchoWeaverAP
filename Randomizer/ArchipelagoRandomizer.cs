@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -26,6 +27,7 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public bool Connected { get { return _session?.Socket.Connected == true; } }
 
+    private readonly Plugin _plugin;
     private ArchipelagoSession _session = null;
     private GameData _gameData = null;
     private string _server = null;
@@ -35,6 +37,7 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private bool _saveInProgress = false;
     private bool _concurrentSaveRequested = false;
+    private Coroutine _reconnectCoroutine;
 
     private string SavePath { get { return Path.Combine(Application.persistentDataPath, MyPluginInfo.PLUGIN_NAME, "archipelago.json"); } }
 
@@ -42,14 +45,14 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public ArchipelagoRandomizer()
     {
-        Plugin plugin = UnityEngine.Object.FindAnyObjectByType<Plugin>();
-        var enableLogOverlay = plugin?.Config.Bind("Archipelago", "MessageOverlay", true, "Whether to display an overlay for Archipelago messages");
+        _plugin = UnityEngine.Object.FindAnyObjectByType<Plugin>();
+        var enableLogOverlay = _plugin?.Config.Bind("Archipelago", "MessageOverlay", true, "Whether to display an overlay for Archipelago messages");
         if (enableLogOverlay?.Value == true)
         {
-            _logOverlay = plugin?.gameObject.AddComponent<LogOverlay>();
+            _logOverlay = _plugin?.gameObject.AddComponent<LogOverlay>();
             _logOverlay?.OnSendMessage += OnPlayerMessage;
         }
-        plugin?.gameObject.AddComponent<ConnectionOverlay>().Randomizer = this;
+        _plugin?.gameObject.AddComponent<ConnectionOverlay>().Randomizer = this;
 
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
@@ -84,6 +87,12 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public void Connect(string server, string user, string password = null)
     {
+        if (_reconnectCoroutine != null)
+        {
+            _plugin?.StopCoroutine(_reconnectCoroutine);
+            _reconnectCoroutine = null;
+        }
+
         // Prevent concurrent attempts.
         if (_attemptingConnection) return;
         _attemptingConnection = true;
@@ -100,7 +109,15 @@ public class ArchipelagoRandomizer : IRandomizer
         _server = server;
         _user = user;
         _password = password;
+        Reconnect();
+    }
+
+    private void Reconnect()
+    {
         bool initialized = Initialized;
+        string server = _server;
+        string user = _user;
+        string password = _password;
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
             var session = ArchipelagoSessionFactory.CreateSession(server);
@@ -324,15 +341,43 @@ public class ArchipelagoRandomizer : IRandomizer
     private void OnErrorReceived(Exception e, string message)
     {
         Plugin.Logger.LogWarning(message);
-        _logOverlay.LogMessage($"<color=red>{message}</color>");
+        _logOverlay?.LogMessage($"<color=red>{message}</color>");
+        if (!Connected)
+        {
+            _reconnectCoroutine ??= _plugin.StartCoroutine(TryToReconnect());
+        }
     }
 
     private void OnSocketClosed(string reason)
     {
         Plugin.Logger.LogWarning(reason);
-        _logOverlay.LogMessage($"<color=red>Archipelago server connection closed: {reason}</color>");
-        // TODO: Attempt to reconnect with randomized exponential backoff. The retry attempt should reset on successful connection.
-        // Retries should be abandoned if the user tries to connect manually.
+        _logOverlay?.LogMessage($"<color=red>Archipelago server connection closed: {reason}</color>");
+        _reconnectCoroutine ??= _plugin.StartCoroutine(TryToReconnect());
+    }
+
+    private IEnumerator TryToReconnect()
+    {
+        const float MinDelay = 10f;
+        const float MaxDelay = 60f;
+        const float ScalingFactor = 1.8f;
+        const float Jitter = 0.2f;
+
+        string msg = $"Attempting to reconnect to {_server}...";
+        for (int attempt = 0; ; ++attempt)
+        {
+            if (_attemptingConnection) yield return null;
+            if (Connected) break;
+
+            // Use exponential backoff with jitter to prevent synchronized reconnections.
+            float delay = MathF.Min(MinDelay * MathF.Pow(ScalingFactor, attempt) * UnityEngine.Random.Range(1f - Jitter, 1f + Jitter), MaxDelay);
+            yield return new WaitForSecondsRealtime(delay);
+            if (Connected) break;
+
+            Plugin.Logger.LogInfo(msg);
+            _logOverlay?.LogMessage(msg);
+            Reconnect();
+        }
+        _reconnectCoroutine = null;
     }
 
     private void OnMessageReceived(LogMessage message)
