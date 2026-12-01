@@ -23,7 +23,6 @@ public class ArchipelagoRandomizer : IRandomizer
     public bool Initialized { get { return _gameData != null; } }
     public event Action OnInitialized;
     public event Action<long> OnLocationCheckedRemotely;
-    public event Action<string> OnConnectionStatusChange;
 
     public bool Connected { get { return _session?.Socket.Connected == true; } }
 
@@ -50,6 +49,7 @@ public class ArchipelagoRandomizer : IRandomizer
             _logOverlay = plugin?.gameObject.AddComponent<LogOverlay>();
             _logOverlay?.OnSendMessage += OnPlayerMessage;
         }
+        plugin?.gameObject.AddComponent<ConnectionOverlay>().Randomizer = this;
 
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
@@ -88,7 +88,9 @@ public class ArchipelagoRandomizer : IRandomizer
         if (_attemptingConnection) return;
         _attemptingConnection = true;
 
-        Plugin.Logger.LogInfo($"Connecting to {server} as {user}");
+        string msg = $"Connecting to {server} as {user}.";
+        Plugin.Logger.LogInfo(msg);
+        _logOverlay?.LogMessage(msg);
 
         if (Connected)
         {
@@ -151,7 +153,9 @@ public class ArchipelagoRandomizer : IRandomizer
                     }
                     else if (_gameData.RoomSeed != session.RoomState.Seed || _gameData.Slot != session.ConnectionInfo.Slot)
                     {
-                        OnConnectionStatusChange?.Invoke("Remote game does not match local save data; consider resetting local data.");
+                        string msg = "Remote game does not match local save data; consider resetting local data.";
+                        Plugin.Logger.LogWarning(msg);
+                        _logOverlay?.LogMessage($"<color=red>{msg}</color>");
                         session.Socket.ErrorReceived -= OnErrorReceived;
                         session.Socket.SocketClosed -= OnSocketClosed;
                         session.MessageLog.OnMessageReceived -= OnMessageReceived;
@@ -160,7 +164,6 @@ public class ArchipelagoRandomizer : IRandomizer
                     }
                     _session = session;
                     _session.Locations.CheckedLocationsUpdated += OnCheckedLocationsUpdated;
-                    OnConnectionStatusChange?.Invoke("Connected");
                     SaveAsync();
 
                     // Inform the server of any locations that were checked since the last sync.
@@ -181,22 +184,10 @@ public class ArchipelagoRandomizer : IRandomizer
             else
             {
                 var failure = (LoginFailure)result;
-                var shortMessage = failure.Errors.FirstOrDefault() ?? "Unknown Error";
-                var fullMessage = $"Failed to connect to {server} as {user}:";
-                foreach (string error in failure.Errors)
-                {
-                    fullMessage += $"\n    {error}";
-                }
-                foreach (ConnectionRefusedError error in failure.ErrorCodes)
-                {
-                    fullMessage += $"\n    {error}";
-                }
-                return () =>
-                {
-                    Plugin.Logger.LogWarning(fullMessage);
-                    OnConnectionStatusChange?.Invoke(shortMessage);
-                    _attemptingConnection = false;
-                };
+                var msg = $"Failed to connect to {server} as {user}:\n    {string.Join("\n    ", failure.Errors)}";
+                Plugin.Logger.LogWarning($"{msg}\nErrorCodes={string.Join(", ", failure.ErrorCodes)}");
+                _logOverlay?.LogMessage($"<color=red>{msg}</color>");
+                return () => { _attemptingConnection = false; };
             }
         });
     }
@@ -209,7 +200,9 @@ public class ArchipelagoRandomizer : IRandomizer
         _session?.Socket.SocketClosed -= OnSocketClosed;
         _session?.MessageLog.OnMessageReceived -= OnMessageReceived;
         _session = null;
-        OnConnectionStatusChange?.Invoke("Disconnected");
+        string msg = "Disconnected from Archipelago server.";
+        Plugin.Logger.LogInfo(msg);
+        _logOverlay?.LogMessage(msg);
     }
 
     public void MarkLocationChecked(long locationId)
@@ -330,22 +323,16 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private void OnErrorReceived(Exception e, string message)
     {
-        ThreadingHelper.Instance.StartSyncInvoke(() =>
-        {
-            Plugin.Logger.LogWarning(message);
-            OnConnectionStatusChange?.Invoke(message);
-        });
+        Plugin.Logger.LogWarning(message);
+        _logOverlay.LogMessage($"<color=red>{message}</color>");
     }
 
     private void OnSocketClosed(string reason)
     {
-        ThreadingHelper.Instance.StartSyncInvoke(() =>
-        {
-            Plugin.Logger.LogWarning(reason);
-            OnConnectionStatusChange?.Invoke(reason);
-            // TODO: Attempt to reconnect with randomized exponential backoff. The retry attempt should reset on successful connection.
-            // Retries should be abandoned if the user tries to connect manually.
-        });
+        Plugin.Logger.LogWarning(reason);
+        _logOverlay.LogMessage($"<color=red>Archipelago server connection closed: {reason}</color>");
+        // TODO: Attempt to reconnect with randomized exponential backoff. The retry attempt should reset on successful connection.
+        // Retries should be abandoned if the user tries to connect manually.
     }
 
     private void OnMessageReceived(LogMessage message)
