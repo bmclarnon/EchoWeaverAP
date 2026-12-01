@@ -6,9 +6,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.Enums;
-using Archipelago.MultiClient.Net.Helpers;
+using Archipelago.MultiClient.Net.MessageLog.Messages;
+using Archipelago.MultiClient.Net.MessageLog.Parts;
+using Archipelago.MultiClient.Net.Packets;
 using BepInEx;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -36,8 +39,18 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private string SavePath { get { return Path.Combine(Application.persistentDataPath, MyPluginInfo.PLUGIN_NAME, "archipelago.json"); } }
 
+    private readonly LogOverlay _logOverlay;
+
     public ArchipelagoRandomizer()
     {
+        Plugin plugin = UnityEngine.Object.FindAnyObjectByType<Plugin>();
+        var enableLogOverlay = plugin?.Config.Bind("Archipelago", "MessageOverlay", true, "Whether to display an overlay for Archipelago messages");
+        if (enableLogOverlay?.Value == true)
+        {
+            _logOverlay = plugin?.gameObject.AddComponent<LogOverlay>();
+            _logOverlay?.OnSendMessage += OnPlayerMessage;
+        }
+
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
             GameData gameData = null;
@@ -62,6 +75,11 @@ public class ArchipelagoRandomizer : IRandomizer
                 }
             };
         });
+    }
+
+    ~ArchipelagoRandomizer()
+    {
+        _logOverlay?.OnSendMessage -= OnPlayerMessage;
     }
 
     public void Connect(string server, string user, string password = null)
@@ -93,7 +111,6 @@ public class ArchipelagoRandomizer : IRandomizer
                     user,
                     initialized ? ItemsHandlingFlags.RemoteItems : ItemsHandlingFlags.IncludeStartingInventory,
                     version: new Version(0, 6, 8),
-                    tags: ["NoText"],
                     password: password,
                     requestSlotData: !initialized);
             }
@@ -107,6 +124,7 @@ public class ArchipelagoRandomizer : IRandomizer
                 var success = (LoginSuccessful)result;
                 session.Socket.ErrorReceived += OnErrorReceived;
                 session.Socket.SocketClosed += OnSocketClosed;
+                session.MessageLog.OnMessageReceived += OnMessageReceived;
 
                 GameData gameData = null;
                 if (!initialized)
@@ -136,6 +154,7 @@ public class ArchipelagoRandomizer : IRandomizer
                         OnConnectionStatusChange?.Invoke("Remote game does not match local save data; consider resetting local data.");
                         session.Socket.ErrorReceived -= OnErrorReceived;
                         session.Socket.SocketClosed -= OnSocketClosed;
+                        session.MessageLog.OnMessageReceived -= OnMessageReceived;
                         session.Socket.DisconnectAsync();
                         return;
                     }
@@ -188,6 +207,7 @@ public class ArchipelagoRandomizer : IRandomizer
         _session?.Locations.CheckedLocationsUpdated -= OnCheckedLocationsUpdated;
         _session?.Socket.ErrorReceived -= OnErrorReceived;
         _session?.Socket.SocketClosed -= OnSocketClosed;
+        _session?.MessageLog.OnMessageReceived -= OnMessageReceived;
         _session = null;
         OnConnectionStatusChange?.Invoke("Disconnected");
     }
@@ -283,6 +303,7 @@ public class ArchipelagoRandomizer : IRandomizer
         Plugin.Logger.LogInfo("Resetting cached Archipelago data");
         Disconnect();
         _gameData = null;
+        _logOverlay?.Clear();
         SaveAsync();
     }
 
@@ -325,6 +346,51 @@ public class ArchipelagoRandomizer : IRandomizer
             // TODO: Attempt to reconnect with randomized exponential backoff. The retry attempt should reset on successful connection.
             // Retries should be abandoned if the user tries to connect manually.
         });
+    }
+
+    private void OnMessageReceived(LogMessage message)
+    {
+        Plugin.Logger.LogInfo(message.ToString());
+        if (!_logOverlay) return;
+
+        bool involvesCurrentPlayer = message.Parts.Any(p => p.Type == MessagePartType.Player && ((PlayerMessagePart)p).IsActivePlayer);
+
+        var sb = new StringBuilder();
+        if (involvesCurrentPlayer) sb.Append("<b>");
+        foreach (var part in message.Parts)
+        {
+            bool colored = part.Color != Archipelago.MultiClient.Net.Models.Color.White && !part.IsBackgroundColor;
+            if (colored)
+            {
+                sb.AppendFormat("<color=#{0:X2}{1:X2}{2:X2}>", part.Color.R, part.Color.G, part.Color.B);
+            }
+
+            // Prevent any '<' characters in the string from being interpreted as a rich text tag.
+            sb.Append(part.Text.Replace("<", "<\u200B"));
+
+            if (colored)
+            {
+                sb.Append("</color>");
+            }
+        }
+        if (involvesCurrentPlayer) sb.Append("</b>");
+        _logOverlay.LogMessage(sb.ToString());
+    }
+
+    private void OnPlayerMessage(string message)
+    {
+        if (message.Trim() == "/help")
+        {
+            _logOverlay?.LogMessage("<color=yellow>Local commands are unsupported.</color>");
+        }
+        else if (!Connected)
+        {
+            _logOverlay?.LogMessage("<color=red>Error: not connected to Archipelago server.</color>");
+        }
+        else
+        {
+            _session.Socket.SendPacketAsync(new SayPacket() { Text = message });
+        }
     }
 
     private void SaveAsync()

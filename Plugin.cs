@@ -17,18 +17,12 @@ namespace EchoWeaverAP;
 public class Plugin : BaseUnityPlugin
 {
     internal static new ManualLogSource Logger;
-    internal static IRandomizer Randomizer { get; } =
-#if PLANDOMIZER
-        new Plandomizer();
-#else
-        new ArchipelagoRandomizer();
-#endif
-
+    internal static IRandomizer Randomizer { get; private set; }
     private ConfigEntry<string> _serverAddress;
     private ConfigEntry<string> _user;
     private ConfigEntry<string> _password;
     private string _statusMessage = "Disconnected";
-    private bool _showWindow = Randomizer is ArchipelagoRandomizer;
+    private bool _showWindow = false;
 
     private void Awake()
     {
@@ -39,8 +33,16 @@ public class Plugin : BaseUnityPlugin
         CrashReportHandler.logBufferSize = 0;
         Logger.LogInfo("Unity Cloud Diagnostics exception capture disabled");
 
+        Randomizer =
+#if PLANDOMIZER
+            new Plandomizer();
+#else
+            new ArchipelagoRandomizer();
+#endif
+
         if (Randomizer is ArchipelagoRandomizer randomizer)
         {
+            _showWindow = true;
             _serverAddress = Config.Bind("Archipelago", "ServerAddress", "archipelago.gg:38281", "The address of the Archipelago server");
             _user = Config.Bind("Archipelago", "SlotName", "Player", "The player name of the game slot");
             _password = Config.Bind("Archipelago", "Password", "", "The Archipelago server password");
