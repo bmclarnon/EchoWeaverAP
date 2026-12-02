@@ -18,6 +18,7 @@ class ConnectionOverlay : MonoBehaviour
     private ConfigEntry<string> _serverAddress;
     private ConfigEntry<string> _user;
     private ConfigEntry<string> _password;
+    private ConfigEntry<bool> _enableDeathLink;
     private bool _showWindow = true;
     private bool _connectedLastFrame;
 
@@ -30,6 +31,7 @@ class ConnectionOverlay : MonoBehaviour
         _serverAddress = config.Bind("Archipelago", "ServerAddress", "archipelago.gg:38281", "The address of the Archipelago server");
         _user = config.Bind("Archipelago", "SlotName", "Player", "The player name of the game slot");
         _password = config.Bind("Archipelago", "Password", "", "The Archipelago server password");
+        _enableDeathLink = config.Bind("DeathLink", "Enabled", false, "Whether to enable Death Link");
     }
 
     private void Update()
@@ -75,6 +77,7 @@ class ConnectionOverlay : MonoBehaviour
             GUI.Label(new Rect(20, 90, 80, 20), "Password:");
             _password.Value = GUI.PasswordField(new Rect(100, 90, 200, 20), _password.Value, '●');
 
+            Randomizer?.EnableDeathLink = _enableDeathLink.Value = GUI.Toggle(new Rect(20, 125, 150, 25), _enableDeathLink.Value, " Death Link");
             if (Randomizer?.Connected != true)
             {
                 if (GUI.Button(new Rect(190, 125, 110, 25), "Connect"))

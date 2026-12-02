@@ -15,6 +15,7 @@ public class Plandomizer : IRandomizer
     public bool Initialized => _gameData != null && _starterItems != null;
     public event Action OnInitialized { add { } remove { } }
     public event Action<long> OnLocationCheckedRemotely { add { } remove { } }
+    public event Action OnDeathLinkReceived { add { } remove { } }
 
     private readonly GameData _gameData = null;
     private readonly long[] _starterItems = null;
@@ -112,6 +113,8 @@ public class Plandomizer : IRandomizer
             Plugin.Logger.LogInfo("Game goal completed!");
         }
     }
+
+    public void SendDeathLink(string cause) { }
 
     public void Reset() { }
 }
