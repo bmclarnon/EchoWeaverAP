@@ -186,10 +186,6 @@ public class CollectablePatcher
     [HarmonyPatch("Awake")]
     public static class GameManager_Awake_Patch
     {
-        private delegate void SetStateToPickedUpDelegate(Collectable c);
-        private static readonly SetStateToPickedUpDelegate s_setStateToPickedUp =
-            AccessTools.MethodDelegate<SetStateToPickedUpDelegate>(AccessTools.Method(typeof(Collectable), "setStateToPickedUp"));
-
         static void Postfix()
         {
             Plugin.Randomizer.OnLocationCheckedRemotely += OnLocationCheckedRemotely;
@@ -199,18 +195,42 @@ public class CollectablePatcher
         // Updates local tracking to indicate the location was checked.
         private static void OnLocationCheckedRemotely(long locationId)
         {
-            if (s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
+            // Remote location checks are tricky: they could be because a player completed their
+            // game, releasing their items in other worlds. Or it could be because the location
+            // was checked via /send_location or same-slot co-op and we're about to receive the
+            // item. If we mark the location as collected in the second case, the item will be
+            // ignored when it's received later. We address this by only marking the location as
+            // completed if it it doesn't belong to this world.
+            if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var description) &&
+                itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
             {
-                PlayerData.Instance?.VariableSaveData.SetBool(saveId, true);
-                foreach (SaveID sid in UnityEngine.Object.FindObjectsByType<SaveID>(FindObjectsSortMode.None))
-                {
-                    if (sid.ID == saveId && sid.gameObject.TryGetComponent(out Collectable c))
-                    {
-                        s_setStateToPickedUp(c);
-                    }
-                }
+                SetLocationCheckedRemotely(saveId);
             }
         }
+    }
+
+    private delegate void SetStateToPickedUpDelegate(Collectable c);
+    private static readonly SetStateToPickedUpDelegate s_setStateToPickedUp =
+        AccessTools.MethodDelegate<SetStateToPickedUpDelegate>(AccessTools.Method(typeof(Collectable), "setStateToPickedUp"));
+
+    /// <summary>
+    /// Marks a location as checked remotely. Returns false if the location was already checked locally.
+    /// </summary>
+    private static bool SetLocationCheckedRemotely(string saveId)
+    {
+        // Ignore the request if the location has already been checked.
+        if (PlayerData.Instance?.VariableSaveData.GetBool(saveId, false) == true) return false;
+
+        PlayerData.Instance?.VariableSaveData.SetBool(saveId, true);
+        foreach (SaveID sid in UnityEngine.Object.FindObjectsByType<SaveID>(FindObjectsSortMode.None))
+        {
+            if (sid.ID == saveId && sid.gameObject.TryGetComponent(out Collectable c))
+            {
+                s_setStateToPickedUp(c);
+                ParticleSpawner.Spawn(GamePfx.BigEnthyDustyPoof, c.transform.position, new Vector3?(Vector3.one * 0.25f), null, null);
+            }
+        }
+        return true;
     }
 
     /// <summary>
@@ -241,7 +261,7 @@ public class CollectablePatcher
                         return;
                     }
                     if (locationId != null && s_locationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
-                        PlayerData.Instance.VariableSaveData.GetBool(saveId, false))
+                        !SetLocationCheckedRemotely(saveId))
                     {
                         Plugin.Logger.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
                         return;

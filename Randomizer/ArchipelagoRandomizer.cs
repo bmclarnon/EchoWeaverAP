@@ -147,7 +147,9 @@ public class ArchipelagoRandomizer : IRandomizer
                 result = session.TryConnectAndLogin(
                     "Echo Weaver",
                     user,
-                    initialized ? ItemsHandlingFlags.RemoteItems : ItemsHandlingFlags.IncludeStartingInventory,
+                    // This uses slightly more bandwidth than IncludeStartingInventory, but it is
+                    // necessary for same-slot co-op.
+                    ItemsHandlingFlags.AllItems,
                     version: new Version(0, 6, 8),
                     password: password,
                     tags: enableDeathLink ? ["DeathLink"] : [],
