@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
 using System.Collections;
+using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +14,11 @@ namespace EchoWeaverAP.Randomizer;
 /// </summary>
 class ConnectionOverlay : MonoBehaviour
 {
+    private const string ServerAddressInputName = "ServerAddressInput";
+    private const string UserInputName = "UserInput";
+    private const string PasswordInputName = "PasswordInput";
+    private static readonly HashSet<string> TextFieldNames = [ServerAddressInputName, UserInputName, PasswordInputName];
+
     internal ArchipelagoRandomizer Randomizer { get; set; }
 
     private ConfigEntry<string> _serverAddress;
@@ -61,20 +67,26 @@ class ConnectionOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        bool textFieldHasFocus = false;
         if (_showWindow)
         {
+            textFieldHasFocus = TextFieldNames.Contains(GUI.GetNameOfFocusedControl());
+
             var defaultColor = GUI.color;
             GUI.color = defaultColor.AlphaMultiplied(_alpha);
 
             GUI.Box(new Rect(10, 10, 300, 150), "Archipelago Connection (F8 to Hide)");
 
             GUI.Label(new Rect(20, 40, 80, 20), "Server:");
+            GUI.SetNextControlName(ServerAddressInputName);
             _serverAddress.Value = GUI.TextField(new Rect(100, 40, 200, 20), _serverAddress.Value);
 
             GUI.Label(new Rect(20, 65, 80, 20), "Slot Name:");
+            GUI.SetNextControlName(UserInputName);
             _user.Value = GUI.TextField(new Rect(100, 65, 200, 20), _user.Value);
 
             GUI.Label(new Rect(20, 90, 80, 20), "Password:");
+            GUI.SetNextControlName(PasswordInputName);
             _password.Value = GUI.PasswordField(new Rect(100, 90, 200, 20), _password.Value, '●');
 
             Randomizer?.EnableDeathLink = _enableDeathLink.Value = GUI.Toggle(new Rect(20, 125, 150, 25), _enableDeathLink.Value, " Death Link");
@@ -94,6 +106,16 @@ class ConnectionOverlay : MonoBehaviour
             }
 
             GUI.color = defaultColor;
+        }
+
+        // Prevent key pressed from also reaching the game.
+        if (textFieldHasFocus && Keyboard.current?.enabled == true)
+        {
+            InputSystem.DisableDevice(Keyboard.current);
+        }
+        else if (!textFieldHasFocus && Keyboard.current?.enabled == false)
+        {
+            InputSystem.EnableDevice(Keyboard.current);
         }
     }
 
