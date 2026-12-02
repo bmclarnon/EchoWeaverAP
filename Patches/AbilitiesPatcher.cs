@@ -644,4 +644,45 @@ public class AbilitiesPatcher
             }
         }
     }
+
+    /// <summary>
+    /// Hides tutorials for abilities that are not unlocked.
+    /// </summary>
+    [HarmonyPatch(typeof(InputPromptTutorialTrigger))]
+    [HarmonyPatch(nameof(InputPromptTutorialTrigger.IsSetToDoNotShow))]
+    public static class InputPromptTutorialTrigger_IsSetToDoNotShow_Patch
+    {
+        static void Postfix(InputPromptTutorial _tutorial, ref bool __result)
+        {
+            if (__result) return;
+
+            switch (_tutorial)
+            {
+                case InputPromptTutorial.WallClimb:
+                    __result = !PlayerData.HasItem(KeyItem.Reach);
+                    break;
+
+                case InputPromptTutorial.DoubleJump:
+                    __result = !PlayerData.HasItem(KeyItem.DoubleJump);
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Prevents the heal tutorial from showing if the player is at full health, which is possible
+    /// if they overclocked.
+    /// </summary>
+    [HarmonyPatch(typeof(GameManager))]
+    [HarmonyPatch(nameof(GameManager.ShowSacrificeTutPrompt))]
+    public static class GameManager_ShowSacrificeTutPrompt_Patch
+    {
+        static bool Prefix()
+        {
+            return !GameManager.Player.AtFullHealth();
+        }
+    }
 }
