@@ -5,6 +5,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace EchoWeaverAP.Randomizer;
 
@@ -110,10 +111,19 @@ class LogOverlay : MonoBehaviour
         if (hasFocus)
         {
             Focus();
+            // Prevent key pressed from also reaching the game.
+            if (Keyboard.current?.enabled == true)
+            {
+                InputSystem.DisableDevice(Keyboard.current);
+            }
         }
         else
         {
             Blur();
+            if (Keyboard.current?.enabled == false)
+            {
+                InputSystem.EnableDevice(Keyboard.current);
+            }
         }
 
         GUIStyle labelStyle = new(GUI.skin.label)
