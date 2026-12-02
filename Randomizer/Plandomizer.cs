@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace EchoWeaverAP.Randomizer;
 
@@ -17,6 +18,7 @@ public class Plandomizer : IRandomizer
     public event Action<long> OnLocationCheckedRemotely { add { } remove { } }
     public event Action OnDeathLinkReceived { add { } remove { } }
 
+    public string Seed { get; private set; }
     private readonly GameData _gameData = null;
     private readonly long[] _starterItems = null;
 
@@ -30,6 +32,8 @@ public class Plandomizer : IRandomizer
                 ?? throw new InvalidOperationException("Could not find PlandomizerData");
             var data = JsonConvert.DeserializeObject<Dictionary<string, JToken>>(json)
                 ?? throw new InvalidOperationException("Plandomizer data is invalid");
+            Seed = data["Seed"].ToObject<string>()
+                ?? throw new InvalidOperationException("Seed is invalid");
             var slotData = data["SlotData"].ToObject<Dictionary<string, object>>()
                 ?? throw new InvalidOperationException("SlotData is invalid");
             var scoutedLocations = data["Locations"].ToObject<Dictionary<long, long>>()?.ToDictionary(
@@ -40,6 +44,8 @@ public class Plandomizer : IRandomizer
             _gameData = new GameData(string.Empty, 0, slotData, scoutedLocations);
             _starterItems = data["StarterItems"].ToObject<long[]>()
                 ?? throw new InvalidOperationException("StarterItems is invalid");
+
+            UnityEngine.Object.FindAnyObjectByType<Plugin>()?.gameObject.AddComponent<PlandomizerOverlay>().Randomizer = this;
         }
         catch (Exception e)
         {
@@ -117,4 +123,20 @@ public class Plandomizer : IRandomizer
     public void SendDeathLink(string cause) { }
 
     public void Reset() { }
+
+    /// <summary>
+    /// Displays the randomizer seed on the Title screen.
+    /// </summary>
+    class PlandomizerOverlay : MonoBehaviour
+    {
+        internal Plandomizer Randomizer { get; set; }
+
+        private void OnGUI()
+        {
+            if (geode.OverlayManager.TopOverlay is TitleOverlay && Randomizer != null)
+            {
+                GUI.Label(new Rect(10, Screen.height - 25, 300, 20), $"Randomizer Seed: {Randomizer.Seed}");
+            }
+        }
+    }
 }
