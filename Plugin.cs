@@ -20,7 +20,10 @@ public class Plugin : BaseUnityPlugin
     {
         Logger = base.Logger;
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
+    }
 
+    private void Start()
+    {
         CrashReportHandler.enableCaptureExceptions = false;
         CrashReportHandler.logBufferSize = 0;
         Logger.LogInfo("Unity Cloud Diagnostics exception capture disabled");
@@ -31,10 +34,7 @@ public class Plugin : BaseUnityPlugin
 #else
             new ArchipelagoRandomizer();
 #endif
-    }
 
-    private void Start()
-    {
         ApplyHarmonyPatches();
     }
 
