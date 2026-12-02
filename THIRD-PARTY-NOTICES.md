@@ -77,3 +77,16 @@ below.
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+---
+
+## Echo Weaver Sprites
+
+Several item sprites are based off of Echo Weaver assets. Images used with
+permission from Moonlight Kids. The derived sprites may be used and distributed
+as part of this project, but other uses may require additional permission from
+Moonlight Kids.
+
+- **Source**: Echo Weaver game files
+- **Location**: `Resources/(DoubleJump|Glide|WallJump).png`
+- **License**: Propietary. Source images are copyright (c) 2026 Moonlight Kids.
