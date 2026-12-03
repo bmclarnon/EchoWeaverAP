@@ -36,9 +36,9 @@ public class SaveLoadPatcher
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Ldstr, name: "filename"),
-                new CodeMatch(OpCodes.Ldc_I4_1),
+                new CodeMatch(i => i.opcode == OpCodes.Ldc_I4_0 || i.opcode == OpCodes.Ldc_I4_1),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(SaveLoadManager), "readFromFile", generics: [typeof(PlayerData)])))
-            .ThrowIfInvalid("Failed to find readFromFile(\"...\", true)")
+            .ThrowIfInvalid("Failed to find readFromFile(...)")
             .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldstr, ConvertSaveFileName((string)codeMatcher.NamedMatch("filename").operand)));
             return codeMatcher.Instructions();
         }
@@ -61,9 +61,9 @@ public class SaveLoadPatcher
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Ldstr, name: "filename"),
-                new CodeMatch(OpCodes.Ldc_I4_1),
+                new CodeMatch(i => i.opcode == OpCodes.Ldc_I4_0 || i.opcode == OpCodes.Ldc_I4_1),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(SaveLoadManager), "writeToFile", generics: [typeof(PlayerData)])))
-            .ThrowIfInvalid("Failed to find writeToFile(\"...\", true)")
+            .ThrowIfInvalid("Failed to find writeToFile(...)")
             .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldstr, ConvertSaveFileName((string)codeMatcher.NamedMatch("filename").operand)));
             return codeMatcher.Instructions();
         }
