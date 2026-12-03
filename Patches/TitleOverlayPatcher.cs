@@ -53,7 +53,7 @@ public class TitleOverlayPatcher
         static void Postfix(TitleOverlay __instance, GameObject _newSelection)
         {
             s_buttonBackingRef(__instance)?.GetComponent<CanvasRenderer>()?.SetColor(
-                _newSelection.name == "play" && !Plugin.Randomizer.Initialized ? Disabled : Color.white);
+                _newSelection.name == "play" && Plugin.Randomizer?.Initialized != true ? Disabled : Color.white);
         }
     }
 
@@ -74,7 +74,7 @@ public class TitleOverlayPatcher
 
         static void Postfix()
         {
-            Plugin.Randomizer.OnInitialized += ResetPlayColor;
+            Plugin.Randomizer?.OnInitialized += ResetPlayColor;
         }
 
         static void ResetPlayColor()

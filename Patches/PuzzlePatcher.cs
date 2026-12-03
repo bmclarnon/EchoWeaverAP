@@ -31,7 +31,7 @@ public class PuzzlePatcher
 
         static void Prefix(KeypadInjector _keypadInjector)
         {
-            if (Plugin.Randomizer.TryGetKeypadInfo(_keypadInjector.InstanceID, out var passcodes, out var buttons))
+            if (Plugin.Randomizer?.TryGetKeypadInfo(_keypadInjector.InstanceID, out var passcodes, out var buttons) == true)
             {
                 s_passcodesRef(_keypadInjector) = passcodes;
             }
@@ -56,12 +56,12 @@ public class PuzzlePatcher
         private static readonly GetSymbolGroupForIdDelegate s_getBigSymbolGroupForId =
             AccessTools.MethodDelegate<GetSymbolGroupForIdDelegate>(AccessTools.Method(typeof(KeypadOverlay), "getBigSymbolGroupForID"));
 
-        private static Dictionary<Digit, Sprite> s_digitCache = null;
+        private static Dictionary<Digit, Sprite>? s_digitCache;
 
         static void Postfix(KeypadOverlay __instance)
         {
             KeypadInstance keypadInstance = s_keypadInstanceRef();
-            if (Plugin.Randomizer.TryGetKeypadInfo(keypadInstance, out var passcodes, out var buttons))
+            if (Plugin.Randomizer?.TryGetKeypadInfo(keypadInstance, out var passcodes, out var buttons) == true)
             {
                 s_digitCache ??= PopulateDigitCache();
 
@@ -211,7 +211,7 @@ public class PuzzlePatcher
 
         private static List<int> GetElevatorCode(int index)
         {
-            if (Plugin.Randomizer.TryGetKeypadInfo(KeypadInstance.ChurchElevator, out var passcodes, out var buttons) && index < passcodes.Length)
+            if (Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.ChurchElevator, out var passcodes, out var buttons) == true && index < passcodes.Length)
             {
                 return passcodes[index];
             }
@@ -227,7 +227,7 @@ public class PuzzlePatcher
 
         private static List<int> GetSummonCode()
         {
-            if (Plugin.Randomizer.TryGetKeypadInfo(KeypadInstance.ChurchElevatorSummon, out var passcodes, out var buttons) && passcodes.Length > 0)
+            if (Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.ChurchElevatorSummon, out var passcodes, out var buttons) == true && passcodes.Length > 0)
             {
                 return passcodes[0];
             }
@@ -250,9 +250,9 @@ public class PuzzlePatcher
             if (__instance is RolodexInteractable r)
             {
                 var code = s_codeRef(r);
-                if ((code.SequenceEqual([2, 7, 1, 8]) && Plugin.Randomizer.TryGetFrequencyCode(0, out int[] newCode)) ||
-                    (code.SequenceEqual([5, 8, 4, 2]) && Plugin.Randomizer.TryGetFrequencyCode(1, out newCode)) ||
-                    (code.SequenceEqual([9, 9, 1, 7]) && Plugin.Randomizer.TryGetFrequencyCode(2, out newCode)))
+                if ((code.SequenceEqual([2, 7, 1, 8]) && Plugin.Randomizer?.TryGetFrequencyCode(0, out int[] newCode) == true) ||
+                    (code.SequenceEqual([5, 8, 4, 2]) && Plugin.Randomizer?.TryGetFrequencyCode(1, out newCode) == true) ||
+                    (code.SequenceEqual([9, 9, 1, 7]) && Plugin.Randomizer?.TryGetFrequencyCode(2, out newCode) == true))
                 {
                     s_codeRef(r) = newCode;
                 }
@@ -275,33 +275,33 @@ public class PuzzlePatcher
         public static void UpdateGameCopy(string id, ref string copy)
         {
             if ((id == "RIFT_INTROELEVATORCODE_6" || id == "LEAD_LOOMELEVATORPASSCODE") &&
-                Plugin.Randomizer.TryGetKeypadInfo(KeypadInstance.GlaiveElevator, out var passcodes, out var buttons))
+                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.GlaiveElevator, out var passcodes, out var buttons) == true)
             {
                 copy = copy.Replace("1254", string.Join("", passcodes.First()));
             }
             else if ((id == "NOTE_WESTTOWER_HEADER" || id == "LEAD_LAKEWESTTOWERNOTE" || id == "LEAD_LAKETOWERSCONCLUSION" || id == "LEAD_UNDERLAKEELEVATORUPCODE") &&
-                Plugin.Randomizer.TryGetKeypadInfo(KeypadInstance.UnderlakeElevator, out passcodes, out buttons))
+                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.UnderlakeElevator, out passcodes, out buttons) == true)
             {
                 var passcode = passcodes.First().ToArray();
                 copy = copy.Replace("456.3", $"{string.Join("", passcode[..^1])}.{passcode.Last()}").Replace("4563", string.Join("", passcode));
             }
             else if ((id == "LEAD_VOSCOURTYARDKEY" || id == "VOS_LAKEFIXED_6" || id == "VOS_LAKEFIXED_9" || id == "VOS_LAKEFIXED_10") &&
-                Plugin.Randomizer.TryGetKeypadInfo(KeypadInstance.TownVosLocker, out passcodes, out buttons))
+                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.TownVosLocker, out passcodes, out buttons) == true)
             {
                 copy = copy.Replace("1", string.Join("", passcodes.First()));
             }
             else if ((id == "LEAD_TETSAPOWERBEACON1" || id == "TERM_TETSABEACON1_BODY") &&
-                Plugin.Randomizer.TryGetFrequencyCode(0, out int[] code))
+                Plugin.Randomizer?.TryGetFrequencyCode(0, out int[] code) == true)
             {
                 copy = copy.Replace("2.718", $"{code[0]}.{string.Join("", code[1..])}");
             }
             else if ((id == "LEAD_TETSAPOWERBEACON2" || id == "TERM_TETSABEACON2_BODY") &&
-                Plugin.Randomizer.TryGetFrequencyCode(1, out code))
+                Plugin.Randomizer?.TryGetFrequencyCode(1, out code) == true)
             {
                 copy = copy.Replace("5.842", $"{code[0]}.{string.Join("", code[1..])}");
             }
             else if ((id == "LEAD_TETSAPOWERBEACON3" || id == "TERM_TETSABEACON3_BODY") &&
-                Plugin.Randomizer.TryGetFrequencyCode(2, out code))
+                Plugin.Randomizer?.TryGetFrequencyCode(2, out code) == true)
             {
                 copy = copy.Replace("9.917", $"{code[0]}.{string.Join("", code[1..])}");
             }

@@ -30,13 +30,13 @@ class LogOverlay : MonoBehaviour
     private string _outgoingMessage = string.Empty;
     private int _height = NormalHeight;
     private float _alpha = NormalAlpha;
-    private Coroutine _blurCoroutine;
-    private Coroutine _focusCoroutine;
+    private Coroutine? _blurCoroutine;
+    private Coroutine? _focusCoroutine;
 
     /// <summary>
     /// Invoked when the player sends a message using the text field.
     /// </summary>
-    public event Action<string> OnSendMessage;
+    public event Action<string>? OnSendMessage;
 
     /// <summary>
     /// Adds a new message to the log. This method is thread-safe.
