@@ -24,17 +24,17 @@ public interface IRandomizer
     /// <summary>
     /// Fires when the Randomizer is initialized.
     /// </summary>
-    event Action OnInitialized;
+    event Action? OnInitialized;
 
     /// <summary>
     /// Fires when a location has been checked remotely (e.g. due to `!collect` being run on the server). Duplicate events are possible.
     /// </summary>
-    event Action<long> OnLocationCheckedRemotely;
+    event Action<long>? OnLocationCheckedRemotely;
 
     /// <summary>
     /// Fires when a DeathLink event has been received and the player should be killed.
     /// </summary>
-    event Action OnDeathLinkReceived;
+    event Action? OnDeathLinkReceived;
 
     /// <summary>
     /// Records that a location has been checked.
@@ -49,7 +49,7 @@ public interface IRandomizer
     /// <summary>
     /// Populates the item found at a location (if randomized).
     /// </summary>
-    bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string description);
+    bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? description);
 
     /// <summary>
     /// Populates the randomized passcodes and buttons for a keypad.
@@ -70,7 +70,7 @@ public interface IRandomizer
     /// Sends a DeathLink event to other players.
     /// </summary>
     /// <param name="cause">Optional cause of the death. "{Player}" will be replaced with the player name.</param>
-    void SendDeathLink(string cause);
+    void SendDeathLink(string? cause);
 
     /// <summary>
     /// Disconnects from the server and resets all persisted state.

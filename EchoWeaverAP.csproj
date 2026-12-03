@@ -16,6 +16,7 @@
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <!-- Enable plandomizer on `-p:plando="path/to/file"` -->

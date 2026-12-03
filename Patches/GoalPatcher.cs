@@ -17,10 +17,10 @@ public class GoalPatcher
     {
         static void Postfix()
         {
-            Plugin.Randomizer.SetGoalAchieved(Goal.BreakTheCycle);
+            Plugin.Randomizer?.SetGoalAchieved(Goal.BreakTheCycle);
             if (RunDataKeys.DidAllNPCQuestsThisLoop())
             {
-                Plugin.Randomizer.SetGoalAchieved(Goal.BetterWithFriends);
+                Plugin.Randomizer?.SetGoalAchieved(Goal.BetterWithFriends);
             }
         }
     }

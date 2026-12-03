@@ -13,8 +13,8 @@ namespace EchoWeaverAP;
 [BepInProcess("Echo Weaver.exe")]
 public class Plugin : BaseUnityPlugin
 {
-    internal static new ManualLogSource Logger;
-    internal static IRandomizer Randomizer { get; private set; }
+    internal static new ManualLogSource? Logger;
+    internal static IRandomizer? Randomizer { get; private set; }
 
     private void Awake()
     {
@@ -26,7 +26,7 @@ public class Plugin : BaseUnityPlugin
     {
         CrashReportHandler.enableCaptureExceptions = false;
         CrashReportHandler.logBufferSize = 0;
-        Logger.LogInfo("Unity Cloud Diagnostics exception capture disabled");
+        Logger?.LogInfo("Unity Cloud Diagnostics exception capture disabled");
 
         Randomizer =
 #if PLANDOMIZER
@@ -40,9 +40,9 @@ public class Plugin : BaseUnityPlugin
 
     private void ApplyHarmonyPatches()
     {
-        Logger.LogInfo("Applying Harmony patches...");
+        Logger?.LogInfo("Applying Harmony patches...");
         Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
         harmony.PatchAll();
-        Logger.LogInfo("Harmony patches applied.");
+        Logger?.LogInfo("Harmony patches applied.");
     }
 }

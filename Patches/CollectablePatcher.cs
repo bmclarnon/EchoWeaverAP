@@ -20,7 +20,7 @@ public class CollectablePatcher
 {
     internal class ItemDescriptionOverride : MonoBehaviour
     {
-        public string Description { get; set; }
+        public string? Description { get; set; }
     }
 
     /// <summary>
@@ -38,13 +38,13 @@ public class CollectablePatcher
                 TryGetSaveId(c, out string saveId) &&
                 s_locationIdsBySaveId.TryGetValue(saveId, out long locationId))
             {
-                if (!Plugin.Randomizer.Initialized)
+                if (Plugin.Randomizer?.Initialized != true)
                 {
                     // Echo Weaver loads some sprites immediately, before the Archipelago connection can be established.
                     // These collectables should be queued until the randomizer has finished initializing.
                     s_deferredCollectables.Add((c, locationId));
                 }
-                else if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out Randomizer.ItemImportance importance, out string desc) &&
+                else if (Plugin.Randomizer.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) &&
                         s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
                     UpdateCollectable(c, keyItem, importance, desc);
@@ -56,7 +56,7 @@ public class CollectablePatcher
         {
             foreach (var (c, locationId) in s_deferredCollectables)
             {
-                if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out Randomizer.ItemImportance importance, out string desc) &&
+                if (Plugin.Randomizer?.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) == true &&
                     s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
                     UpdateCollectable(c, keyItem, importance, desc);
@@ -68,14 +68,14 @@ public class CollectablePatcher
         private static readonly AccessTools.FieldRef<Collectable, KeyItem> s_keyItemToPickupRef =
             AccessTools.FieldRefAccess<Collectable, KeyItem>("keyItemToPickup");
 
-        private static void UpdateCollectable(Collectable collectable, KeyItem keyItem, Randomizer.ItemImportance importance, string desc)
+        private static void UpdateCollectable(Collectable collectable, KeyItem keyItem, Randomizer.ItemImportance importance, string? desc)
         {
             KeyItem prefab = (keyItem == KeyItem.BoneShard || keyItem == KeyItem.HealStrength || keyItem == KeyItem.DriedTear) ? keyItem : KeyItem.CalcifiedEnth;
             var visuals = ReplaceSprites(collectable, prefab);
             if (prefab != keyItem)
             {
                 // Archipelago items have different sprites based on importance.
-                Sprite sprite = null;
+                Sprite? sprite = null;
                 if (keyItem == KeyItem.IntermindSeparation)
                 {
                     switch (importance)
@@ -103,7 +103,7 @@ public class CollectablePatcher
                 }
                 else
                 {
-                    Plugin.Logger.LogWarning($"No KeyItem sprite for {keyItem}");
+                    Plugin.Logger?.LogWarning($"No KeyItem sprite for {keyItem}");
                 }
             }
 
@@ -121,8 +121,10 @@ public class CollectablePatcher
             }
         }
 
-        private static GameObject[] s_keyItemPrefabs;
+        private static GameObject[]? s_keyItemPrefabs;
 
+        private static readonly AccessTools.FieldRef<EchoWeaverAssetManager, GameObject[]> s_upgradePrefabsRef =
+                AccessTools.FieldRefAccess<EchoWeaverAssetManager, GameObject[]>("upgradePrefabs");
         private static readonly AccessTools.FieldRef<Collectable, SpriteRenderer[]> s_visualsRef =
                 AccessTools.FieldRefAccess<Collectable, SpriteRenderer[]>("visuals");
 
@@ -136,14 +138,15 @@ public class CollectablePatcher
 
             foreach (SpriteRenderer sr in visuals)
             {
-                sr.gameObject.SetActive(false);
+                // The SpriteRenderer is occassionally null.
+                sr?.gameObject.SetActive(false);
             }
 
-            s_keyItemPrefabs ??= Traverse.Create(EchoWeaverAssetManager.Instance).Field("upgradePrefabs").GetValue<GameObject[]>();
+            s_keyItemPrefabs ??= s_upgradePrefabsRef(EchoWeaverAssetManager.Instance);
             foreach (GameObject prefab in s_keyItemPrefabs)
             {
-                Collectable c = prefab.GetComponent<Collectable>();
-                if (c != null && c.Type == keyItem)
+                Collectable? c = prefab.GetComponent<Collectable>();
+                if (c?.Type == keyItem)
                 {
                     Transform parent = visuals[0].transform.parent;
                     SpriteRenderer[] prefabVisuals = s_visualsRef(c);
@@ -156,7 +159,7 @@ public class CollectablePatcher
                     return s_visualsRef(collectable) = visuals;
                 }
             }
-            Plugin.Logger.LogError($"Failed to find prefab for KeyItem {keyItem}");
+            Plugin.Logger?.LogError($"Failed to find prefab for KeyItem {keyItem}");
             return visuals;
         }
     }
@@ -173,7 +176,7 @@ public class CollectablePatcher
             if (TryGetSaveId(__instance, out string saveId) &&
                 s_locationIdsBySaveId.TryGetValue(saveId, out long locationId))
             {
-                Plugin.Randomizer.MarkLocationChecked(locationId);
+                Plugin.Randomizer?.MarkLocationChecked(locationId);
             }
         }
     }
@@ -188,8 +191,8 @@ public class CollectablePatcher
     {
         static void Postfix()
         {
-            Plugin.Randomizer.OnLocationCheckedRemotely += OnLocationCheckedRemotely;
-            Plugin.Randomizer.OnInitialized += ShakeAbsorbable_Start_Patch.OnRandomizerInitialized;
+            Plugin.Randomizer?.OnLocationCheckedRemotely += OnLocationCheckedRemotely;
+            Plugin.Randomizer?.OnInitialized += ShakeAbsorbable_Start_Patch.OnRandomizerInitialized;
         }
 
         // Updates local tracking to indicate the location was checked.
@@ -201,7 +204,7 @@ public class CollectablePatcher
             // item. If we mark the location as collected in the second case, the item will be
             // ignored when it's received later. We address this by only marking the location as
             // completed if it it doesn't belong to this world.
-            if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var description) &&
+            if (Plugin.Randomizer?.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
                 itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
             {
                 SetLocationCheckedRemotely(saveId);
@@ -252,22 +255,22 @@ public class CollectablePatcher
                 !GameManager.InstantZoneTransitionLock.Locked)
             {
                 var token = PlayerData.Instance.VariableSaveData.GetInt(TokenSaveId, IRandomizer.InitialReceiveItemToken);
-                if (Plugin.Randomizer.TryReceiveItem(ref token, out long itemId, out long? locationId))
+                if (Plugin.Randomizer?.TryReceiveItem(ref token, out long itemId, out long? locationId) == true)
                 {
                     PlayerData.Instance.VariableSaveData.SetInt(TokenSaveId, token);
                     if (!s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                     {
-                        Plugin.Logger.LogWarning($"Received unsupported ItemId {itemId}");
+                        Plugin.Logger?.LogWarning($"Received unsupported ItemId {itemId}");
                         return;
                     }
                     if (locationId != null && s_locationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
                         !SetLocationCheckedRemotely(saveId))
                     {
-                        Plugin.Logger.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
+                        Plugin.Logger?.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
                         return;
                     }
 
-                    Plugin.Logger.LogInfo($"Received {keyItem} from server.");
+                    Plugin.Logger?.LogInfo($"Received {keyItem} from server.");
                     var (success, firstTime) = PlayerData.AddItemToPlayer(keyItem);
                     if (success)
                     {
@@ -306,7 +309,7 @@ public class CollectablePatcher
     [HarmonyPatch(nameof(Collectable.OpenPopupOverlay), [typeof(Collectable), typeof(bool)])]
     public static class Collectable_OpenPopupOverlay1_Patch
     {
-        internal static ItemDescriptionOverride CurrentOverride = null;
+        internal static ItemDescriptionOverride? CurrentOverride;
 
         static void Prefix(Collectable _collectable)
         {
@@ -434,7 +437,7 @@ public class CollectablePatcher
 
         private const string SaveId = "gotRewardForMendingPrototypeNodeRift";
 
-        private static GameObject s_collectable = null;
+        private static GameObject? s_collectable;
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -497,7 +500,7 @@ public class CollectablePatcher
 
         private const string SaveId = "receivedNovaLakeReward";
 
-        private static GameObject s_collectable = null;
+        private static GameObject? s_collectable;
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -580,17 +583,17 @@ public class CollectablePatcher
         Transform transform = collectable.transform;
         while (transform)
         {
-            Plugin.Logger.LogDebug($"Attempting to get save id from {transform.name}");
+            Plugin.Logger?.LogDebug($"Attempting to get save id from {transform.name}");
             if (SimpleSaveable.TryGetSaveID(transform.gameObject, out saveId))
             {
-                Plugin.Logger.LogDebug($"Found save id: {saveId}");
+                Plugin.Logger?.LogDebug($"Found save id: {saveId}");
                 return true;
             }
 
             transform = transform.parent;
         }
 
-        saveId = default;
+        saveId = string.Empty;
         return false;
     }
 

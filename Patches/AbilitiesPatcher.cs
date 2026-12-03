@@ -35,12 +35,12 @@ public class AbilitiesPatcher
             KeyItem keyItem = s_itemToGiveRef(__instance);
             if (CollectablePatcher.AllKeyItems.Contains(keyItem))
             {
-                Plugin.Logger.LogDebug($"Preventing GiveKeyItemTrigger from giving {keyItem}");
+                Plugin.Logger?.LogDebug($"Preventing GiveKeyItemTrigger from giving {keyItem}");
                 return false;
             }
             else
             {
-                Plugin.Logger.LogDebug($"Allowing GiveKeyItemTrigger to give {keyItem}");
+                Plugin.Logger?.LogDebug($"Allowing GiveKeyItemTrigger to give {keyItem}");
                 return true;
             }
         }
@@ -250,7 +250,7 @@ public class AbilitiesPatcher
     [HarmonyPatch(nameof(MapUILocationGroup.PopulateRoomInfo))]
     public static class MapUILocationGroup_PopulateRoomInfo_Patch
     {
-        static void Postfix(ref RectTransform _glaiveMarker)
+        static void Postfix(ref RectTransform? _glaiveMarker)
         {
             if (_glaiveMarker != null && GameManager.Glaive?.Locker?.name == InitialBonfireName)
             {
@@ -381,7 +381,7 @@ public class AbilitiesPatcher
                             new CodeInstruction(OpCodes.Brfalse, matcher.NamedMatch("branch").operand))
                         .Advance(5);
                 },
-                err => Plugin.Logger.LogError("No matches for !player.WarpingToLinkingRoom && !EchoRift.CurrentMajorRift && !GameManager.InFinalGauntlet"));
+                err => Plugin.Logger?.LogError("No matches for !player.WarpingToLinkingRoom && !EchoRift.CurrentMajorRift && !GameManager.InFinalGauntlet"));
 
             // Require WarpingToLinkingRoom or KeyItems.GlaiveWarp to update the player position during a warp.
             var skip = generator.DefineLabel();

@@ -19,17 +19,17 @@ class ConnectionOverlay : MonoBehaviour
     private const string PasswordInputName = "PasswordInput";
     private static readonly HashSet<string> TextFieldNames = [ServerAddressInputName, UserInputName, PasswordInputName];
 
-    internal ArchipelagoRandomizer Randomizer { get; set; }
+    internal ArchipelagoRandomizer? Randomizer { get; set; }
 
-    private ConfigEntry<string> _serverAddress;
-    private ConfigEntry<string> _user;
-    private ConfigEntry<string> _password;
-    private ConfigEntry<bool> _enableDeathLink;
+    private ConfigEntry<string>? _serverAddress;
+    private ConfigEntry<string>? _user;
+    private ConfigEntry<string>? _password;
+    private ConfigEntry<bool>? _enableDeathLink;
     private bool _showWindow = true;
     private bool _connectedLastFrame;
 
     private float _alpha = 1f;
-    private Coroutine _hideCoroutine;
+    private Coroutine? _hideCoroutine;
 
     private void Start()
     {
@@ -67,6 +67,8 @@ class ConnectionOverlay : MonoBehaviour
 
     private void OnGUI()
     {
+        if (Randomizer == null || _serverAddress == null || _user == null || _password == null || _enableDeathLink == null) return;
+
         bool textFieldHasFocus = false;
         if (_showWindow)
         {
@@ -89,19 +91,19 @@ class ConnectionOverlay : MonoBehaviour
             GUI.SetNextControlName(PasswordInputName);
             _password.Value = GUI.PasswordField(new Rect(100, 90, 200, 20), _password.Value, '●');
 
-            Randomizer?.EnableDeathLink = _enableDeathLink.Value = GUI.Toggle(new Rect(20, 125, 150, 25), _enableDeathLink.Value, " Death Link");
-            if (Randomizer?.Connected != true)
+            Randomizer.EnableDeathLink = _enableDeathLink.Value = GUI.Toggle(new Rect(20, 125, 150, 25), _enableDeathLink.Value, " Death Link");
+            if (Randomizer.Connected != true)
             {
                 if (GUI.Button(new Rect(190, 125, 110, 25), "Connect"))
                 {
-                    Randomizer?.Connect(_serverAddress.Value, _user.Value, _password.Value);
+                    Randomizer.Connect(_serverAddress.Value, _user.Value, _password.Value);
                 }
             }
             else
             {
                 if (GUI.Button(new Rect(190, 125, 110, 25), "Disconnect"))
                 {
-                    Randomizer?.Disconnect();
+                    Randomizer.Disconnect();
                 }
             }
 

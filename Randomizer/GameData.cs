@@ -11,12 +11,12 @@ using UnityEngine.UIElements.Collections;
 
 namespace EchoWeaverAP.Randomizer;
 
-class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, Dictionary<long, (long ItemId, ItemImportance Importance, string Description)> scoutedLocations)
+class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, Dictionary<long, (long ItemId, ItemImportance Importance, string? Description)> scoutedLocations)
 {
     public string RoomSeed = roomSeed;
     public int Slot = slot;
-    public ReadOnlyDictionary<string, object> SlotData = new(slotData);
-    public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string Description)> ScoutedLocations = new(scoutedLocations);
+    public ReadOnlyDictionary<string, object?> SlotData = new(slotData);
+    public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string? Description)> ScoutedLocations = new(scoutedLocations);
     public HashSet<long> CheckedLocations = [];
     public bool GoalAchieved = false;
 
@@ -24,7 +24,7 @@ class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, D
     public Goal Goal { get { return GetSetting("goal", Goal.BreakTheCycle); } }
 
     [JsonIgnore]
-    private Dictionary<KeypadInstance, (List<int>[], (Digit, D8Symmetry)[])> _keypads = null;
+    private Dictionary<KeypadInstance, (List<int>[], (Digit, D8Symmetry)[])>? _keypads;
     [JsonIgnore]
     public Dictionary<KeypadInstance, (List<int>[] Passcodes, (Digit Digit, D8Symmetry Symmetry)[] Buttons)> Keypads
     {
@@ -41,7 +41,7 @@ class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, D
     }
 
     [JsonIgnore]
-    private int[][] _frequencies = null;
+    private int[][]? _frequencies;
     [JsonIgnore]
     public int[][] Frequencies
     {
@@ -55,11 +55,11 @@ class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, D
         }
     }
 
-    private T GetSetting<T>(string key, T dflt)
+    private T? GetSetting<T>(string key, T? dflt)
     {
         try
         {
-            return (T)SlotData.Get(key);
+            return (T?)SlotData.Get(key);
         }
         catch (Exception)
         {
@@ -74,22 +74,22 @@ class GameData(string roomSeed, int slot, Dictionary<string, object> slotData, D
             return typeof(ITuple).IsAssignableFrom(objectType);
         }
 
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             JArray array = JArray.Load(reader);
             Type[] genericArgs = objectType.GetGenericArguments();
             if (array.Count != genericArgs.Length)
                 throw new JsonSerializationException($"Tuple expects {genericArgs.Length} items, but JSON array contained {array.Count} items");
 
-            object[] values = new object[genericArgs.Length];
+            object?[] values = new object[genericArgs.Length];
             for (int i = 0; i < genericArgs.Length; ++i)
             {
-                values[i] = array[i].ToObject(genericArgs[i], serializer);
+                values[i] = array[i]?.ToObject(genericArgs[i], serializer);
             }
             return Activator.CreateInstance(objectType, values);
         }
 
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             throw new NotImplementedException();
         }
