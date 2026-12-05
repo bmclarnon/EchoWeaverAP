@@ -208,7 +208,7 @@ public class ArchipelagoRandomizer : IRandomizer
                     SaveAsync();
 
                     // Inform the server of any locations that were checked since the last sync.
-                    var newCheckedLocations = _gameData.CheckedLocations.Except(session.Locations.AllLocationsChecked).ToArray();
+                    var newCheckedLocations = _gameData.LocallyCheckedLocations.Except(session.Locations.AllLocationsChecked).ToArray();
                     if (newCheckedLocations.Length > 0)
                     {
                         _session.Locations.CompleteLocationChecksAsync(newCheckedLocations);
@@ -250,7 +250,8 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public void MarkLocationChecked(long locationId)
     {
-        if (_gameData?.CheckedLocations.Add(locationId) == true)
+        if (_gameData?.RemotelyCheckedLocations.Contains(locationId) == false &&
+            _gameData?.LocallyCheckedLocations.Add(locationId) == true)
         {
             Plugin.Logger?.LogDebug($"Location {locationId} has been checked");
             SaveAsync();
@@ -263,13 +264,20 @@ public class ArchipelagoRandomizer : IRandomizer
 
     public bool TryReceiveItem(ref int token, out long itemId, out long? locationId)
     {
-        if (token < _session?.Items.Index)
+        while (token < _session?.Items.Index)
         {
             var item = _session.Items.AllItemsReceived[token];
             ++token;
-            itemId = item.ItemId;
-            locationId = item.Player == _session?.Players.ActivePlayer ? item.LocationId : null;
-            return true;
+
+            // Filter out items that are being received because the local player checked the
+            // location. Those items will already have been awarded (to support offline play).
+            bool sameSlot = item.Player == _session?.Players.ActivePlayer;
+            if (!sameSlot || _gameData?.LocallyCheckedLocations.Contains(item.LocationId) == false)
+            {
+                itemId = item.ItemId;
+                locationId = sameSlot ? item.LocationId : null;
+                return true;
+            }
         }
 
         itemId = default;
@@ -364,7 +372,8 @@ public class ArchipelagoRandomizer : IRandomizer
             bool saveNeeded = false;
             foreach (long locationId in newCheckedLocations)
             {
-                if (_gameData?.CheckedLocations.Add(locationId) == true)
+                if (_gameData?.LocallyCheckedLocations.Contains(locationId) == false &&
+                    _gameData?.RemotelyCheckedLocations.Add(locationId) == true)
                 {
                     saveNeeded = true;
                     OnLocationCheckedRemotely?.Invoke(locationId);

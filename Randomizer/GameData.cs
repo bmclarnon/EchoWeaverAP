@@ -13,18 +13,53 @@ namespace EchoWeaverAP.Randomizer;
 
 class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, Dictionary<long, (long ItemId, ItemImportance Importance, string? Description)> scoutedLocations)
 {
+    /// <summary>
+    /// The Archipelago room seed, for preventing using an existing save with a new seed.
+    /// </summary>
     public string RoomSeed = roomSeed;
+
+    /// <summary>
+    /// The player slot number, for preventing using an existing save with a new slot.
+    /// </summary>
     public int Slot = slot;
+
+    /// <summary>
+    /// The slot data received from the server on the first connection.
+    /// </summary>
     public ReadOnlyDictionary<string, object?> SlotData = new(slotData);
+
+    /// <summary>
+    /// The items in each location.
+    /// </summary>
     public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string? Description)> ScoutedLocations = new(scoutedLocations);
-    public HashSet<long> CheckedLocations = [];
+
+    /// <summary>
+    /// Locations that were first checked locally.
+    /// </summary>
+    public HashSet<long> LocallyCheckedLocations = [];
+
+    /// <summary>
+    /// Locations that were first checked remotely.
+    /// </summary>
+    public HashSet<long> RemotelyCheckedLocations = [];
+
+    /// <summary>
+    /// Whether the game goal has been achieved.
+    /// </summary>
     public bool GoalAchieved = false;
 
+    /// <summary>
+    /// The game's goal.
+    /// </summary>
     [JsonIgnore]
     public Goal Goal { get { return GetSetting("goal", Goal.BreakTheCycle); } }
 
     [JsonIgnore]
     private Dictionary<KeypadInstance, (List<int>[], (Digit, D8Symmetry)[])>? _keypads;
+
+    /// <summary>
+    /// Randomized keypad solutions.
+    /// </summary>
     [JsonIgnore]
     public Dictionary<KeypadInstance, (List<int>[] Passcodes, (Digit Digit, D8Symmetry Symmetry)[] Buttons)> Keypads
     {
@@ -42,6 +77,10 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
 
     [JsonIgnore]
     private int[][]? _frequencies;
+
+    /// <summary>
+    /// Randomized frequency solutions for Tetsa's lab.
+    /// </summary>
     [JsonIgnore]
     public int[][] Frequencies
     {
