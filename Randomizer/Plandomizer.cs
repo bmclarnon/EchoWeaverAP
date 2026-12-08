@@ -49,7 +49,7 @@ public class Plandomizer : IRandomizer
         }
         catch (Exception e)
         {
-            Plugin.Logger?.LogError($"Failed to load Plandomizer data: {e}");
+            Plugin.Logger!.LogError($"Failed to load Plandomizer data: {e}");
         }
     }
 
@@ -116,7 +116,7 @@ public class Plandomizer : IRandomizer
     {
         if (goal == _gameData?.Goal)
         {
-            Plugin.Logger?.LogInfo("Game goal completed!");
+            Plugin.Logger!.LogInfo("Game goal completed!");
         }
     }
 

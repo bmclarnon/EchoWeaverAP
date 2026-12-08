@@ -22,18 +22,26 @@ public class TitleOverlayPatcher
     [HarmonyPatch(nameof(TitleOverlay.PlayGame))]
     public static class TitleOverlay_PlayGame_Patch
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+            Label skip = generator.DefineLabel();
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldarg_0),
-                new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(geode.BaseOverlay), "allowedToClick")),
-                new CodeMatch(i => i.opcode == OpCodes.Brfalse || i.opcode == OpCodes.Brfalse_S, name: "branch"))
+                new CodeMatch(OpCodes.Ldarg_0, name: "0"),
+                new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(BaseOverlay), "allowedToClick")),
+                new CodeMatch(OpCodes.Brfalse, name: "branch"))
             .ThrowIfInvalid("Failed to find `!this.allowedToClick`")
             .InsertAndAdvance(
-                new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                    .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                new CodeInstruction(OpCodes.Dup),
+                new CodeInstruction(OpCodes.Brfalse, skip),
                 new CodeInstruction(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(IRandomizer), nameof(IRandomizer.Initialized))),
-                new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand),
+                new CodeInstruction(OpCodes.Br, end),
+                new CodeInstruction(OpCodes.Pop).WithLabels([skip]))
+            .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -52,8 +60,9 @@ public class TitleOverlayPatcher
 
         static void Postfix(TitleOverlay __instance, GameObject _newSelection)
         {
+            if (Plugin.Randomizer == null) return;
             s_buttonBackingRef(__instance)?.GetComponent<CanvasRenderer>()?.SetColor(
-                _newSelection.name == "play" && Plugin.Randomizer?.Initialized != true ? Disabled : Color.white);
+                _newSelection.name == "play" && !Plugin.Randomizer.Initialized ? Disabled : Color.white);
         }
     }
 

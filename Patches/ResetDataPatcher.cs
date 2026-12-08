@@ -27,7 +27,7 @@ public class ResetDataPatcher
                 .Where(m => m.Name.StartsWith("<moveToSubLevel>b__"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(true,
@@ -35,9 +35,17 @@ public class ResetDataPatcher
                 new CodeMatch(OpCodes.Call, AccessTools.PropertySetter(typeof(PlayerData), nameof(PlayerData.Instance))));
             if (codeMatcher.IsValid)
             {
-                codeMatcher.InsertAndAdvance(
-                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
-                    new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(typeof(IRandomizer), nameof(IRandomizer.Reset))));
+                Label skip = generator.DefineLabel();
+                Label end = generator.DefineLabel();
+                codeMatcher.Advance(1)
+                    .InsertAndAdvance(
+                        new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                        new CodeInstruction(OpCodes.Dup),
+                        new CodeInstruction(OpCodes.Brfalse, skip),
+                        new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(typeof(IRandomizer), nameof(IRandomizer.Reset))),
+                        new CodeInstruction(OpCodes.Br, end),
+                        new CodeInstruction(OpCodes.Pop).WithLabels([skip]))
+                    .AddLabels([end]);
             }
             return codeMatcher.Instructions();
         }

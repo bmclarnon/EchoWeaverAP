@@ -189,23 +189,23 @@ public class PuzzlePatcher
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(DesignValues.KeypadCodes), nameof(DesignValues.KeypadCodes.ChurchToPosition1))))
                 .ThrowIfInvalid("Failed to find DesignValues.KeypadCodes.ChurchToPosition1")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_0))
+                .SetAndAdvance(OpCodes.Ldc_I4_0, null)
                 .InsertAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetElevatorCode))));
             codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(DesignValues.KeypadCodes), nameof(DesignValues.KeypadCodes.ChurchToPosition2))))
                 .ThrowIfInvalid("Failed to find DesignValues.KeypadCodes.ChurchToPosition2")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_1))
+                .SetAndAdvance(OpCodes.Ldc_I4_1, null)
                 .InsertAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetElevatorCode))));
             codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(DesignValues.KeypadCodes), nameof(DesignValues.KeypadCodes.ChurchToPosition3))))
                 .ThrowIfInvalid("Failed to find DesignValues.KeypadCodes.ChurchToPosition3")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_2))
+                .SetAndAdvance(OpCodes.Ldc_I4_2, null)
                 .InsertAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetElevatorCode))));
             codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(DesignValues.KeypadCodes), nameof(DesignValues.KeypadCodes.ChurchToPosition4))))
                 .ThrowIfInvalid("Failed to find DesignValues.KeypadCodes.ChurchToPosition4")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_3))
+                .SetAndAdvance(OpCodes.Ldc_I4_3, null)
                 .InsertAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetElevatorCode))));
             codeMatcher.MatchForward(false, new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(DesignValues.KeypadCodes), nameof(DesignValues.KeypadCodes.ChurchSummon))))
                 .ThrowIfInvalid("Failed to find DesignValues.KeypadCodes.ChurchSummon")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetSummonCode))));
+                .SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(ChurchElevatorControlTerminal_onInteract_Patch), nameof(GetSummonCode)));
             return codeMatcher.Instructions();
         }
 
@@ -247,12 +247,12 @@ public class PuzzlePatcher
 
         static void Postfix(Interactable __instance)
         {
-            if (__instance is RolodexInteractable r)
+            if (Plugin.Randomizer != null && __instance is RolodexInteractable r)
             {
                 var code = s_codeRef(r);
-                if ((code.SequenceEqual([2, 7, 1, 8]) && Plugin.Randomizer?.TryGetFrequencyCode(0, out int[] newCode) == true) ||
-                    (code.SequenceEqual([5, 8, 4, 2]) && Plugin.Randomizer?.TryGetFrequencyCode(1, out newCode) == true) ||
-                    (code.SequenceEqual([9, 9, 1, 7]) && Plugin.Randomizer?.TryGetFrequencyCode(2, out newCode) == true))
+                if ((code.SequenceEqual([2, 7, 1, 8]) && Plugin.Randomizer.TryGetFrequencyCode(0, out int[] newCode) == true) ||
+                    (code.SequenceEqual([5, 8, 4, 2]) && Plugin.Randomizer.TryGetFrequencyCode(1, out newCode) == true) ||
+                    (code.SequenceEqual([9, 9, 1, 7]) && Plugin.Randomizer.TryGetFrequencyCode(2, out newCode) == true))
                 {
                     s_codeRef(r) = newCode;
                 }
@@ -269,39 +269,42 @@ public class PuzzlePatcher
     {
         static void Postfix(string _id, ref string __result)
         {
-            UpdateGameCopy(_id, ref __result);
+            if (Plugin.Randomizer != null)
+            {
+                UpdateGameCopy(_id, ref __result);
+            }
         }
 
         public static void UpdateGameCopy(string id, ref string copy)
         {
             if ((id == "RIFT_INTROELEVATORCODE_6" || id == "LEAD_LOOMELEVATORPASSCODE") &&
-                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.GlaiveElevator, out var passcodes, out var buttons) == true)
+                Plugin.Randomizer!.TryGetKeypadInfo(KeypadInstance.GlaiveElevator, out var passcodes, out var buttons) == true)
             {
                 copy = copy.Replace("1254", string.Join("", passcodes.First()));
             }
             else if ((id == "NOTE_WESTTOWER_HEADER" || id == "LEAD_LAKEWESTTOWERNOTE" || id == "LEAD_LAKETOWERSCONCLUSION" || id == "LEAD_UNDERLAKEELEVATORUPCODE") &&
-                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.UnderlakeElevator, out passcodes, out buttons) == true)
+                Plugin.Randomizer!.TryGetKeypadInfo(KeypadInstance.UnderlakeElevator, out passcodes, out buttons) == true)
             {
                 var passcode = passcodes.First().ToArray();
                 copy = copy.Replace("456.3", $"{string.Join("", passcode[..^1])}.{passcode.Last()}").Replace("4563", string.Join("", passcode));
             }
             else if ((id == "LEAD_VOSCOURTYARDKEY" || id == "VOS_LAKEFIXED_6" || id == "VOS_LAKEFIXED_9" || id == "VOS_LAKEFIXED_10") &&
-                Plugin.Randomizer?.TryGetKeypadInfo(KeypadInstance.TownVosLocker, out passcodes, out buttons) == true)
+                Plugin.Randomizer!.TryGetKeypadInfo(KeypadInstance.TownVosLocker, out passcodes, out buttons) == true)
             {
                 copy = copy.Replace("1", string.Join("", passcodes.First()));
             }
             else if ((id == "LEAD_TETSAPOWERBEACON1" || id == "TERM_TETSABEACON1_BODY") &&
-                Plugin.Randomizer?.TryGetFrequencyCode(0, out int[] code) == true)
+                Plugin.Randomizer!.TryGetFrequencyCode(0, out int[] code) == true)
             {
                 copy = copy.Replace("2.718", $"{code[0]}.{string.Join("", code[1..])}");
             }
             else if ((id == "LEAD_TETSAPOWERBEACON2" || id == "TERM_TETSABEACON2_BODY") &&
-                Plugin.Randomizer?.TryGetFrequencyCode(1, out code) == true)
+                Plugin.Randomizer!.TryGetFrequencyCode(1, out code) == true)
             {
                 copy = copy.Replace("5.842", $"{code[0]}.{string.Join("", code[1..])}");
             }
             else if ((id == "LEAD_TETSAPOWERBEACON3" || id == "TERM_TETSABEACON3_BODY") &&
-                Plugin.Randomizer?.TryGetFrequencyCode(2, out code) == true)
+                Plugin.Randomizer!.TryGetFrequencyCode(2, out code) == true)
             {
                 copy = copy.Replace("9.917", $"{code[0]}.{string.Join("", code[1..])}");
             }
@@ -317,7 +320,7 @@ public class PuzzlePatcher
     {
         static void Postfix(string _id, ref string _copy, bool __result)
         {
-            if (__result)
+            if (__result && Plugin.Randomizer != null)
             {
                 GameCopy_GetDisplayCopy_Patch.UpdateGameCopy(_id, ref _copy);
             }
