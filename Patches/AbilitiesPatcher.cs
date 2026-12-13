@@ -32,15 +32,17 @@ public class AbilitiesPatcher
 
         static bool Prefix(GiveKeyItemTrigger __instance)
         {
+            if (Plugin.Randomizer == null) return true;
+
             KeyItem keyItem = s_itemToGiveRef(__instance);
             if (CollectablePatcher.AllKeyItems.Contains(keyItem))
             {
-                Plugin.Logger?.LogDebug($"Preventing GiveKeyItemTrigger from giving {keyItem}");
+                Plugin.Logger!.LogDebug($"Preventing GiveKeyItemTrigger from giving {keyItem}");
                 return false;
             }
             else
             {
-                Plugin.Logger?.LogDebug($"Allowing GiveKeyItemTrigger to give {keyItem}");
+                Plugin.Logger!.LogDebug($"Allowing GiveKeyItemTrigger to give {keyItem}");
                 return true;
             }
         }
@@ -56,6 +58,8 @@ public class AbilitiesPatcher
     {
         static void Postfix()
         {
+            if (Plugin.Randomizer == null) return;
+
             PlayerData.OnItemAdded += OnItemAdded;
             GameManager.OnPlayerBeginningToDropIn += OnPlayerBeginningToDropIn;
         }
@@ -123,6 +127,8 @@ public class AbilitiesPatcher
     {
         static void Postfix(GameManager __instance)
         {
+            if (Plugin.Randomizer == null) return;
+
             __instance.RemoveAbility(Ability.WallJump);
             __instance.RemoveAbility(Ability.DoubleJump);
         }
@@ -135,18 +141,22 @@ public class AbilitiesPatcher
     [HarmonyPatch(nameof(RecallGlaive.CheckAndUpdate))]
     public static class RecallGlaive_CheckAndUpdate_Patch
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(true,
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(RecallGlaive), "isRecallInputDown")),
-                new CodeMatch(i => i.opcode == OpCodes.Brfalse || i.opcode == OpCodes.Brfalse_S, name: "branch"))
+                new CodeMatch(OpCodes.Brfalse, name: "branch"))
                 .ThrowIfInvalid("Failed to find RecallGlaive.isRecallInputDown()")
                 .Advance(1)
                 .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.GlaiveRecall),
                     CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
-                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand))
+                .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -168,14 +178,24 @@ public class AbilitiesPatcher
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(GlaiveLocker), "waitForDataLoaded"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(PlayerData), nameof(PlayerData.HasBonfire))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S))
+                new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(PlayerData), nameof(PlayerData.HasBonfire)), name: "0"),
+                new CodeMatch(OpCodes.Brtrue))
                 .ThrowIfInvalid("Failed to find !PlayerData.HasBonfire")
-                .RemoveInstructions(2);
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                        .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                    new CodeInstruction(OpCodes.Brtrue, end))
+                .Advance(2)
+                .AddLabels([end]);
+
+            Label cloneLocker = generator.DefineLabel();
+            end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
                 new CodeMatch(i => i.IsLdloc()),
                 new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(GlaiveLocker), "id")),
@@ -183,8 +203,15 @@ public class AbilitiesPatcher
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(PlayerData), nameof(PlayerData.SetCurrentBonfire))))
                 .ThrowIfInvalid("Failed to find PlayerData.SetCurrentBonfire(this.id.ID)")
                 .Advance(1)
-                .RemoveInstructions(2)
-                .SetInstructionAndAdvance(CodeInstruction.Call(typeof(GlaiveLocker_waitForDataLoaded_Patch), nameof(CloneLocker)));
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brtrue, cloneLocker))
+                .Advance(3)
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Br, end),
+                    CodeInstruction.Call(typeof(GlaiveLocker_waitForDataLoaded_Patch), nameof(CloneLocker)).WithLabels(cloneLocker))
+                .AddLabels([end]);
+
             return codeMatcher.Instructions();
         }
 
@@ -220,7 +247,7 @@ public class AbilitiesPatcher
     {
         static void Postfix(GlaiveLocker __instance, ref bool __result)
         {
-            if (__result && __instance.name == InitialBonfireName)
+            if (__result && Plugin.Randomizer != null && __instance.name == InitialBonfireName)
             {
                 __result = false;
             }
@@ -236,7 +263,7 @@ public class AbilitiesPatcher
     {
         static void Prefix(GlaiveLocker __instance, ref bool _enable)
         {
-            if (_enable && __instance.name == InitialBonfireName)
+            if (_enable && Plugin.Randomizer != null && __instance.name == InitialBonfireName)
             {
                 _enable = false;
             }
@@ -252,7 +279,7 @@ public class AbilitiesPatcher
     {
         static void Postfix(ref RectTransform? _glaiveMarker)
         {
-            if (_glaiveMarker != null && GameManager.Glaive?.Locker?.name == InitialBonfireName)
+            if (_glaiveMarker != null && Plugin.Randomizer != null && GameManager.Glaive?.Locker?.name == InitialBonfireName)
             {
                 _glaiveMarker.gameObject.GetComponent<Image>()?.SetAlpha(0f);
                 _glaiveMarker = null;
@@ -269,7 +296,7 @@ public class AbilitiesPatcher
     {
         static bool Prefix()
         {
-            return PlayerData.HasItem(KeyItem.RecallImpulse);
+            return Plugin.Randomizer == null || PlayerData.HasItem(KeyItem.RecallImpulse);
         }
     }
 
@@ -287,6 +314,8 @@ public class AbilitiesPatcher
 
         static bool Prefix(PlayerController __instance, bool __runOriginal)
         {
+            if (Plugin.Randomizer == null) return true;
+
             if (!__runOriginal || (PlayerData.HasItem(KeyItem.GlaiveWarp) && GameManager.Glaive?.Locker?.name != InitialBonfireName) || PlayerData.HasItem(KeyItem.LinkingRoom))
             {
                 return true;
@@ -314,33 +343,43 @@ public class AbilitiesPatcher
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(PlayerController), "performWarpToGlaive"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
 
             // Don't give KeyItem.GlaiveWarp.
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)KeyItem.GlaiveWarp),
+                new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)KeyItem.GlaiveWarp, name: "0"),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(GameManager), nameof(GameManager.GiveKeyItemToPlayer))))
                 .ThrowIfInvalid("Failed to find GameManager.GiveKeyItemToPlayer(KeyItem.GlaiveWarp)")
-                .RemoveInstructions(2);
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                        .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                    new CodeInstruction(OpCodes.Brtrue, end))
+                .Advance(2)
+                .AddLabels([end]);
 
             // Require KeyItem.GlaiveRecall for the glaive to be given to the player.
+            end = generator.DefineLabel();
             codeMatcher.MatchForward(true,
                 new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(Glaive), nameof(Glaive.Locker))),
                 new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(GlaiveLocker), nameof(GlaiveLocker.IsIvo))),
-                new CodeMatch(i => i.opcode == OpCodes.Br || i.opcode == OpCodes.Br_S),
+                new CodeMatch(OpCodes.Br),
                 new CodeMatch(OpCodes.Ldc_I4_0),
                 new CodeMatch(OpCodes.Stfld),
                 new CodeMatch(OpCodes.Ldarg_0),
                 new CodeMatch(OpCodes.Ldfld),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S, name: "branch"))
+                new CodeMatch(OpCodes.Brtrue, name: "branch"))
                 .ThrowIfInvalid("Failed to find !keepGlaiveWithIvo")
                 .Advance(1)
-                .Insert(
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.GlaiveRecall),
                     CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
-                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand))
+                .AddLabels([end]);
 
             return codeMatcher.Instructions();
         }
@@ -359,32 +398,36 @@ public class AbilitiesPatcher
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
-            var codeMatcher = new CodeMatcher(instructions, generator);
+            var codeMatcher = new CodeMatcher(instructions);
 
             // Require KeyItems.LinkingRoom to set PlayerController.WarpingToLinkingRoom.
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Ldarg_0),
                 new CodeMatch(OpCodes.Ldfld),
                 new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(PlayerController), nameof(PlayerController.WarpingToLinkingRoom))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S, name: "branch"),
+                new CodeMatch(OpCodes.Brtrue, name: "branch"),
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(EchoRift), nameof(EchoRift.CurrentMajorRift))),
-                new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(UnityEngine.Object), "op_Implicit")),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S),
+                new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(Object), "op_Implicit")),
+                new CodeMatch(OpCodes.Brtrue),
                 new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.InFinalGauntlet))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S))
+                new CodeMatch(OpCodes.Brtrue))
                 .Repeat(matcher =>
                 {
+                    Label skip = generator.DefineLabel();
                     matcher.Advance(4)
                         .InsertAndAdvance(
+                            new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                            new CodeInstruction(OpCodes.Brfalse, skip),
                             new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.LinkingRoom),
                             CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
                             new CodeInstruction(OpCodes.Brfalse, matcher.NamedMatch("branch").operand))
+                        .AddLabels([skip])
                         .Advance(5);
                 },
-                err => Plugin.Logger?.LogError("No matches for !player.WarpingToLinkingRoom && !EchoRift.CurrentMajorRift && !GameManager.InFinalGauntlet"));
+                err => Plugin.Logger!.LogError("No matches for !player.WarpingToLinkingRoom && !EchoRift.CurrentMajorRift && !GameManager.InFinalGauntlet"));
 
             // Require WarpingToLinkingRoom or KeyItems.GlaiveWarp to update the player position during a warp.
-            var skip = generator.DefineLabel();
+            Label skip = generator.DefineLabel();
             codeMatcher.Start()
                 .MatchForward(false,
                     new CodeMatch(OpCodes.Ldarg_0),
@@ -421,7 +464,7 @@ public class AbilitiesPatcher
 
         private static bool CanWarp(bool loadInLinkingRoom, PlayerController player)
         {
-            return loadInLinkingRoom || player.WarpingToLinkingRoom || (PlayerData.HasItem(KeyItem.GlaiveWarp) && GameManager.Glaive?.Locker?.name != InitialBonfireName);
+            return Plugin.Randomizer == null || loadInLinkingRoom || player.WarpingToLinkingRoom || (PlayerData.HasItem(KeyItem.GlaiveWarp) && GameManager.Glaive?.Locker?.name != InitialBonfireName);
         }
     }
 
@@ -432,15 +475,21 @@ public class AbilitiesPatcher
     [HarmonyPatch(nameof(GameManager.GlaiveTouchedFirstTimeThisLoop))]
     public static class GameManager_GlaiveTouchedFirstTimeThisLoop_Patch
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldarg_0),
+                new CodeMatch(OpCodes.Ldarg_0, name: "0"),
                 new CodeMatch(OpCodes.Ldc_I4_5),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(GameManager), nameof(GameManager.AcquireAbility))))
                 .ThrowIfInvalid("Failed to find GameManager.AcquireAbility(Ability.Grapple)")
-                .RemoveInstructions(3);
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                        .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                    new CodeInstruction(OpCodes.Brtrue, end))
+                .Advance(3)
+                .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -456,15 +505,22 @@ public class AbilitiesPatcher
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(TimeExtenderInteractable), "flowFromOneTargetToAnother"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Ldc_I4_1),
                 new CodeMatch(OpCodes.Stsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.PlayerCanOverclock))))
                 .ThrowIfInvalid("Failed to find GameManager.PlayerCanOverclock = true")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.WeaverOverclock))
-                .InsertAndAdvance(CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)));
+                .Advance(1)
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
+                    new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.WeaverOverclock),
+                    CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
+                    new CodeInstruction(OpCodes.And))
+                .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -478,7 +534,7 @@ public class AbilitiesPatcher
     {
         static bool Prefix()
         {
-            return PlayerData.HasItem(KeyItem.GlaiveInfusion);
+            return Plugin.Randomizer == null || PlayerData.HasItem(KeyItem.GlaiveInfusion);
         }
     }
 
@@ -489,22 +545,26 @@ public class AbilitiesPatcher
     [HarmonyPatch("checkForManuallyEndLoop")]
     public static class PlayerController_checkForManuallyEndLoop_Patch
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Ldarg_0),
                 new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(PlayerController), "weaverFlowerHeldWhenInteractDownThisFrame")),
-                new CodeMatch(i => i.opcode == OpCodes.Brfalse || i.opcode == OpCodes.Brfalse_S, name: "branch"),
+                new CodeMatch(OpCodes.Brfalse, name: "branch"),
                 new CodeMatch(OpCodes.Ldarg_0),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(PlayerController), nameof(PlayerController.GetCurrentlyHeldItem))),
                 new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)Item.WeaverFlower))
                 .ThrowIfInvalid("Failed to find this.weaverFlowerHeldWhenInteractDownThisFrame && this.GetCurrentlyHeldItem() == Item.WeaverFlower")
                 .Advance(3)
                 .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.MendTime),
                     CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
-                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand))
+                .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -520,35 +580,50 @@ public class AbilitiesPatcher
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(GameManager), "staggerUnlockAllPowersForUnbinding"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
+
             // Prevent calling GameManager.Instance.GlaiveTouchedFirstTimeThisLoop.
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.PlayerHasTouchedGlaiveOnce))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S))
+                new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.PlayerHasTouchedGlaiveOnce)), name: "0"),
+                new CodeMatch(OpCodes.Brtrue, name: "branch"))
                 .ThrowIfInvalid("Failed to find !GameManager.PlayerHasTouchedGlaiveOnce")
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldc_I4_1));
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                        .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                    new CodeInstruction(OpCodes.Brtrue, codeMatcher.NamedMatch("branch").operand));
+
             // Require KeyItem.GlaiveInfusion to call GameManager.SetGlaiveEnthInfused.
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(true,
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(GameManager), nameof(GameManager.GlaiveEnthPowered))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S, name: "branch"))
+                new CodeMatch(OpCodes.Brtrue, name: "branch"))
                 .ThrowIfInvalid("Failed to find !GameManager.GlaiveEnthPowered")
                 .Advance(1)
                 .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.GlaiveInfusion),
                     CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
-                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand))
+                .AddLabels([end]);
+
             // Require KeyItem.WeaverOverclock to call GameManager.SetPlayerOverclocked.
+            end = generator.DefineLabel();
             codeMatcher.MatchForward(true,
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(GameManager), nameof(GameManager.PlayerOverclocked))),
-                new CodeMatch(i => i.opcode == OpCodes.Brtrue || i.opcode == OpCodes.Brtrue_S, name: "branch"))
+                new CodeMatch(OpCodes.Brtrue, name: "branch"))
                 .ThrowIfInvalid("Failed to find !GameManager.PlayerOverclocked")
                 .Advance(1)
                 .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)KeyItem.WeaverOverclock),
                     CodeInstruction.Call(typeof(PlayerData), nameof(PlayerData.HasItem)),
-                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand));
+                    new CodeInstruction(OpCodes.Brfalse, codeMatcher.NamedMatch("branch").operand))
+                .AddLabels([end]);
+
             return codeMatcher.Instructions();
         }
     }
@@ -565,7 +640,7 @@ public class AbilitiesPatcher
 
         static void Postfix(PlayerController __instance, bool __result)
         {
-            if (__result && !GameManager.Instance.HasAbility(Ability.WallJump))
+            if (__result && Plugin.Randomizer != null && !GameManager.Instance.HasAbility(Ability.WallJump))
             {
                 s_numJumpsRef(__instance) -= 1;
             }
@@ -589,13 +664,22 @@ public class AbilitiesPatcher
             }
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldc_I4, (int)KeyItem.MazeLang),
+                new CodeMatch(OpCodes.Ldc_I4, (int)KeyItem.MazeLang, name: "0"),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(GameManager), nameof(GameManager.GiveKeyItemToPlayer))))
-                .Repeat(matcher => matcher.RemoveInstructions(2));
+                .Repeat(matcher =>
+                {
+                    Label end = generator.DefineLabel();
+                    matcher.InsertAndAdvance(
+                            new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                                .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                            new CodeInstruction(OpCodes.Brtrue, end))
+                        .Advance(2)
+                        .AddLabels([end]);
+                });
             return codeMatcher.Instructions();
         }
     }
@@ -616,6 +700,8 @@ public class AbilitiesPatcher
 
         static void Postfix(KeypadOverlay __instance)
         {
+            if (Plugin.Randomizer == null) return;
+
             bool hasMazeLang = PlayerData.HasItem(KeyItem.MazeLang);
             GameObject churchControlsGroup = s_churchControlsGroupRef(__instance);
             if (churchControlsGroup.activeSelf)
@@ -654,7 +740,7 @@ public class AbilitiesPatcher
     {
         static void Postfix(InputPromptTutorial _tutorial, ref bool __result)
         {
-            if (__result) return;
+            if (__result || Plugin.Randomizer == null) return;
 
             switch (_tutorial)
             {
@@ -682,7 +768,7 @@ public class AbilitiesPatcher
     {
         static bool Prefix()
         {
-            return !GameManager.Player.AtFullHealth();
+            return Plugin.Randomizer == null || !GameManager.Player.AtFullHealth();
         }
     }
 }

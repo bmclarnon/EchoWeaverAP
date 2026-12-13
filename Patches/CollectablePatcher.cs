@@ -34,11 +34,12 @@ public class CollectablePatcher
 
         static void Prefix(ShakeAbsorbable __instance)
         {
-            if (__instance is Collectable c &&
+            if (Plugin.Randomizer != null &&
+                __instance is Collectable c &&
                 TryGetSaveId(c, out string saveId) &&
                 s_locationIdsBySaveId.TryGetValue(saveId, out long locationId))
             {
-                if (Plugin.Randomizer?.Initialized != true)
+                if (Plugin.Randomizer.Initialized != true)
                 {
                     // Echo Weaver loads some sprites immediately, before the Archipelago connection can be established.
                     // These collectables should be queued until the randomizer has finished initializing.
@@ -56,7 +57,7 @@ public class CollectablePatcher
         {
             foreach (var (c, locationId) in s_deferredCollectables)
             {
-                if (Plugin.Randomizer?.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) == true &&
+                if (Plugin.Randomizer!.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) == true &&
                     s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
                     UpdateCollectable(c, keyItem, importance, desc);
@@ -103,7 +104,7 @@ public class CollectablePatcher
                 }
                 else
                 {
-                    Plugin.Logger?.LogWarning($"No KeyItem sprite for {keyItem}");
+                    Plugin.Logger!.LogWarning($"No KeyItem sprite for {keyItem}");
                 }
             }
 
@@ -159,7 +160,7 @@ public class CollectablePatcher
                     return s_visualsRef(collectable) = visuals;
                 }
             }
-            Plugin.Logger?.LogError($"Failed to find prefab for KeyItem {keyItem}");
+            Plugin.Logger!.LogError($"Failed to find prefab for KeyItem {keyItem}");
             return visuals;
         }
     }
@@ -173,10 +174,11 @@ public class CollectablePatcher
     {
         static void Postfix(Collectable __instance)
         {
-            if (TryGetSaveId(__instance, out string saveId) &&
+            if (Plugin.Randomizer != null &&
+                TryGetSaveId(__instance, out string saveId) &&
                 s_locationIdsBySaveId.TryGetValue(saveId, out long locationId))
             {
-                Plugin.Randomizer?.MarkLocationChecked(locationId);
+                Plugin.Randomizer.MarkLocationChecked(locationId);
             }
         }
     }
@@ -204,7 +206,7 @@ public class CollectablePatcher
             // item. If we mark the location as collected in the second case, the item will be
             // ignored when it's received later. We address this by only marking the location as
             // completed if it it doesn't belong to this world.
-            if (Plugin.Randomizer?.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
+            if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
                 itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
             {
                 SetLocationCheckedRemotely(saveId);
@@ -248,29 +250,30 @@ public class CollectablePatcher
         static void Postfix()
         {
             // Only check for items if the player is ready to receive an item.
-            if (!OverlayManager.AnyOverlayOpen &&
+            if (Plugin.Randomizer != null &&
+                !OverlayManager.AnyOverlayOpen &&
                 !GameplayInputManager.Instance.IsLocked &&
                 GameManager.Player?.IsGrounded == true &&
                 GameManager.Player?.InWarpSequence == false &&
                 !GameManager.InstantZoneTransitionLock.Locked)
             {
                 var token = PlayerData.Instance.VariableSaveData.GetInt(TokenSaveId, IRandomizer.InitialReceiveItemToken);
-                if (Plugin.Randomizer?.TryReceiveItem(ref token, out long itemId, out long? locationId) == true)
+                if (Plugin.Randomizer.TryReceiveItem(ref token, out long itemId, out long? locationId) == true)
                 {
                     PlayerData.Instance.VariableSaveData.SetInt(TokenSaveId, token);
                     if (!s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                     {
-                        Plugin.Logger?.LogWarning($"Received unsupported ItemId {itemId}");
+                        Plugin.Logger!.LogWarning($"Received unsupported ItemId {itemId}");
                         return;
                     }
                     if (locationId != null && s_locationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
                         !SetLocationCheckedRemotely(saveId))
                     {
-                        Plugin.Logger?.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
+                        Plugin.Logger!.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
                         return;
                     }
 
-                    Plugin.Logger?.LogInfo($"Received {keyItem} from server.");
+                    Plugin.Logger!.LogInfo($"Received {keyItem} from server.");
                     var (success, firstTime) = PlayerData.AddItemToPlayer(keyItem);
                     if (success)
                     {
@@ -291,6 +294,8 @@ public class CollectablePatcher
     {
         static void Postfix(Dictionary<string, (string copy, string speaker, string agent)> _mapping)
         {
+            if (Plugin.Randomizer == null) return;
+
             _mapping["UI_DOUBLEJUMP_NAME"] = ("Anti-Grav Boost", string.Empty, string.Empty);
             _mapping["UI_DOUBLEJUMP_POPUPDESC"] = ("Enables a second jump.", string.Empty, string.Empty);
             _mapping["UI_REACH_NAME"] = ("Mag Suit", string.Empty, string.Empty);
@@ -335,12 +340,11 @@ public class CollectablePatcher
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var codeMatcher = new CodeMatcher(instructions);
-            codeMatcher.MatchForward(false,
+            codeMatcher.MatchForward(true,
                 new CodeMatch(i => i.IsLdloc()),
                 new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(ItemInfo), nameof(ItemInfo.PopupDescription))))
                 .ThrowIfInvalid("Failed to find keyItemInfo.PopupDescription")
-                .Advance(1)
-                .SetInstruction(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Collectable_OpenPopupOverlay2_Patch), nameof(GetPopupDescription))));
+                .SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(Collectable_OpenPopupOverlay2_Patch), nameof(GetPopupDescription)));
             return codeMatcher.Instructions();
         }
 
@@ -363,12 +367,12 @@ public class CollectablePatcher
             new KeyItemInfo(null, string.Empty, null, false, PopupType.Lead, KeyItem.IntermindSeparation),
         ];
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
             // Make a best-effort attempt to remove a warning log since the postfix supports additional key items.
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldstr, "Metadata not defined for this key item: {0}!"),
+                new CodeMatch(OpCodes.Ldstr, "Metadata not defined for this key item: {0}!", name: "0"),
                 new CodeMatch(i => i.IsLdloc()),
                 new CodeMatch(OpCodes.Ldfld),
                 new CodeMatch(OpCodes.Box),
@@ -376,14 +380,27 @@ public class CollectablePatcher
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(UnityEngine.Debug), nameof(UnityEngine.Debug.LogWarning), [typeof(object)])));
             if (codeMatcher.IsValid)
             {
-                codeMatcher.RemoveInstructions(6);
+                Label end = generator.DefineLabel();
+                codeMatcher.InsertAndAdvance(
+                        new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                            .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                        new CodeInstruction(OpCodes.Brtrue, end))
+                    .Advance(6)
+                    .AddLabels([end]);
+            }
+            else
+            {
+                Plugin.Logger!.LogWarning("Failed to suppress warning log in InventoryItemMetadata.GetKeyItem; logs may be spammier.");
             }
             return codeMatcher.Instructions();
         }
 
         static void Postfix(KeyItem _ki, ref KeyItemInfo __result)
         {
-            __result ??= s_keyItemOverrides.SingleOrDefault<KeyItemInfo>(i => (KeyItem)i.ItemType == _ki);
+            if (Plugin.Randomizer != null)
+            {
+                __result ??= s_keyItemOverrides.SingleOrDefault(i => (KeyItem)i.ItemType == _ki);
+            }
         }
     }
 
@@ -396,7 +413,7 @@ public class CollectablePatcher
     {
         static void Postfix(KeyItem _item, ref Sprite __result)
         {
-            if (__result == null)
+            if (__result == null && Plugin.Randomizer != null)
             {
                 switch (_item)
                 {
@@ -426,6 +443,7 @@ public class CollectablePatcher
     /// <summary>
     /// Fixes spawning of the reward for mending the Prototype Node.
     /// </summary>
+    // Since it's a bugfix, this patch is applied even if randomization is disabled.
     [HarmonyPatch(typeof(EchoRift))]
     [HarmonyPatch("onMendingAnimsComplete")]
     public static class EchoRift_onMendingAnimsComplete_Patch
@@ -449,7 +467,7 @@ public class CollectablePatcher
                 new CodeMatch(OpCodes.Callvirt, AccessTools.Method(typeof(EchoWeaverAssetManager), nameof(EchoWeaverAssetManager.SpawnCollectable))))
                 .ThrowIfInvalid("Failed to find EchoWeaverAssetManager.Instance.SpawnCollectable")
                 .Advance(3)
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(EchoRift_onMendingAnimsComplete_Patch), nameof(SpawnCollectable))));
+                .SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(EchoRift_onMendingAnimsComplete_Patch), nameof(SpawnCollectable)));
             // Instead of marking the item as collected once it's spawned, we'll wait until it's absorbed by using the standard SaveID codepath.
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(PlayerData), nameof(PlayerData.Instance))),
@@ -478,7 +496,7 @@ public class CollectablePatcher
                 {
                     if (gameObject.TryGetComponent(out Collectable c) && c.Type == keyItem)
                     {
-                        s_collectable = UnityEngine.Object.Instantiate(gameObject, position + Vector3.up * 1.5f, Quaternion.identity);
+                        s_collectable = Object.Instantiate(gameObject, position + Vector3.up * 1.5f, Quaternion.identity);
                         s_fullIDRef(s_collectable.AddComponent<SaveID>()) = SaveId;
                     }
                 }
@@ -489,6 +507,7 @@ public class CollectablePatcher
     /// <summary>
     /// Fixes spawning of the reward for Nova's alt quest conclusion.
     /// </summary>
+    // Since it's a bugfix, this patch is applied even if randomization is disabled.
     [HarmonyPatch(typeof(GameManager))]
     [HarmonyPatch(nameof(GameManager.SpawnRewardFromNovaLakeDeadend))]
     public static class GameManager_SpawnRewardFromNovaLakeDeadend_Patch
@@ -512,7 +531,7 @@ public class CollectablePatcher
                 new CodeMatch(OpCodes.Callvirt, AccessTools.Method(typeof(EchoWeaverAssetManager), nameof(EchoWeaverAssetManager.SpawnCollectable))))
                 .ThrowIfInvalid("Failed to find EchoWeaverAssetManager.Instance.SpawnCollectable")
                 .Advance(3)
-                .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameManager_SpawnRewardFromNovaLakeDeadend_Patch), nameof(SpawnCollectable))));
+                .SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(GameManager_SpawnRewardFromNovaLakeDeadend_Patch), nameof(SpawnCollectable)));
             // Instead of marking the item as collected once it's spawned, we'll wait until it's absorbed by using the standard SaveID codepath.
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(PlayerData), nameof(PlayerData.Instance))),
@@ -533,7 +552,7 @@ public class CollectablePatcher
                 {
                     if (gameObject.TryGetComponent(out Collectable c) && c.Type == keyItem)
                     {
-                        s_collectable = UnityEngine.Object.Instantiate(gameObject, position, Quaternion.identity);
+                        s_collectable = Object.Instantiate(gameObject, position, Quaternion.identity);
                         s_fullIDRef(s_collectable.AddComponent<SaveID>()) = SaveId;
                     }
                 }
@@ -553,27 +572,37 @@ public class CollectablePatcher
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(TimeTrialPlinth), "waitForPlinthSlam"));
         }
 
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             var codeMatcher = new CodeMatcher(instructions);
             // Always set newBest = true.
+            Label end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(PlayerData), nameof(PlayerData.UpdateTimeTrialTime))),
                 new CodeMatch(OpCodes.Stfld, AccessTools.Field(typeof(TimeTrialPlinth), "newBest")))
                 .ThrowIfInvalid("Failed to find this.newBest = PlayerData.UpdateTimeTrialTime(...)")
                 .Advance(1)
                 .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer))),
+                    new CodeInstruction(OpCodes.Brfalse, end),
                     new CodeInstruction(OpCodes.Pop),
-                    new CodeInstruction(OpCodes.Ldc_I4_1));
+                    new CodeInstruction(OpCodes.Ldc_I4_1))
+                .AddLabels([end]);
             // Don't require a bronze time to spawn the collectable.
+            end = generator.DefineLabel();
             codeMatcher.MatchForward(false,
-                new CodeMatch(i => i.IsLdloc()),
+                new CodeMatch(i => i.IsLdloc(), name: "0"),
                 new CodeMatch(OpCodes.Ldfld, AccessTools.Field(typeof(TimeTrialPlinth), "finishTime")),
                 new CodeMatch(i => i.IsLdloc()),
                 new CodeMatch(OpCodes.Call, AccessTools.PropertyGetter(typeof(TimeTrialPlinth), nameof(TimeTrialPlinth.BronzeTime))),
-                new CodeMatch(i => i.opcode == OpCodes.Bge_Un || i.opcode == OpCodes.Bge_Un_S))
+                new CodeMatch(OpCodes.Bge_Un))
                 .ThrowIfInvalid("Failed to find this.finishTime < this.BronzeTime")
-                .RemoveInstructions(5);
+                .InsertAndAdvance(
+                    new CodeInstruction(OpCodes.Call, AccessTools.PropertyGetter(typeof(Plugin), nameof(Plugin.Randomizer)))
+                        .WithBlocksAndLabelsFrom(codeMatcher.NamedMatch("0")),
+                    new CodeInstruction(OpCodes.Brtrue, end))
+                .Advance(5)
+                .AddLabels([end]);
             return codeMatcher.Instructions();
         }
     }
@@ -583,10 +612,8 @@ public class CollectablePatcher
         Transform transform = collectable.transform;
         while (transform)
         {
-            Plugin.Logger?.LogDebug($"Attempting to get save id from {transform.name}");
             if (SimpleSaveable.TryGetSaveID(transform.gameObject, out saveId))
             {
-                Plugin.Logger?.LogDebug($"Found save id: {saveId}");
                 return true;
             }
 

@@ -16,7 +16,7 @@ public class SaveLoadPatcher
 {
     private static string ConvertSaveFileName(string filename)
     {
-        return $"ap-{filename}";
+        return Plugin.Randomizer != null ? $"ap-{filename}" : filename;
     }
 
     /// <summary>
@@ -35,11 +35,12 @@ public class SaveLoadPatcher
         {
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldstr, name: "filename"),
+                new CodeMatch(OpCodes.Ldstr),
                 new CodeMatch(i => i.opcode == OpCodes.Ldc_I4_0 || i.opcode == OpCodes.Ldc_I4_1),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(SaveLoadManager), "readFromFile", generics: [typeof(PlayerData)])))
             .ThrowIfInvalid("Failed to find readFromFile(...)")
-            .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldstr, ConvertSaveFileName((string)codeMatcher.NamedMatch("filename").operand)));
+            .Advance(1)
+            .InsertAndAdvance(CodeInstruction.Call(typeof(SaveLoadPatcher), nameof(ConvertSaveFileName)));
             return codeMatcher.Instructions();
         }
     }
@@ -60,11 +61,12 @@ public class SaveLoadPatcher
         {
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
-                new CodeMatch(OpCodes.Ldstr, name: "filename"),
+                new CodeMatch(OpCodes.Ldstr),
                 new CodeMatch(i => i.opcode == OpCodes.Ldc_I4_0 || i.opcode == OpCodes.Ldc_I4_1),
                 new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(SaveLoadManager), "writeToFile", generics: [typeof(PlayerData)])))
             .ThrowIfInvalid("Failed to find writeToFile(...)")
-            .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldstr, ConvertSaveFileName((string)codeMatcher.NamedMatch("filename").operand)));
+            .Advance(1)
+            .InsertAndAdvance(CodeInstruction.Call(typeof(SaveLoadPatcher), nameof(ConvertSaveFileName)));
             return codeMatcher.Instructions();
         }
     }

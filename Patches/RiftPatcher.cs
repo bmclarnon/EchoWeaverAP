@@ -30,7 +30,7 @@ public class RiftPatcher
 
         static void Postfix(EchoRift __instance)
         {
-            if (!__instance.IsMajorRift && __instance.GetComponent<SaveID>()?.ID != VivaryRift)
+            if (Plugin.Randomizer != null && !__instance.IsMajorRift && __instance.GetComponent<SaveID>()?.ID != VivaryRift)
             {
                 s_mendedRef(__instance) = true;
                 s_mainPfxRef(__instance)?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -48,7 +48,7 @@ public class RiftPatcher
     {
         static void Postfix(EchoRift __instance, ref bool __result)
         {
-            if (__result && __instance.IsMajorRift && !GameManager.InBrokenTime)
+            if (__result && Plugin.Randomizer != null && __instance.IsMajorRift && !GameManager.InBrokenTime)
             {
                 __result = false;
             }
@@ -77,7 +77,7 @@ public class RiftPatcher
 
         static void Postfix(EchoRift __instance)
         {
-            if (__instance.GetComponent<SaveID>()?.ID != MonitoringAndObservationRift) return;
+            if (Plugin.Randomizer == null || __instance.GetComponent<SaveID>()?.ID != MonitoringAndObservationRift) return;
 
             var originalConsole = __instance.transform.Find(MonitoringAndObservationConsole) ?? throw new InvalidOperationException($"Failed to find {MonitoringAndObservationConsole}");
             // If the object was already updated, short-circuit.
@@ -112,6 +112,7 @@ public class RiftPatcher
     {
         static void Postfix(string _id, ref string __result)
         {
+            if (Plugin.Randomizer == null) return;
             if (_id == "RIFT_INTROELEVATORCODE_MERGED_HEADER")
             {
                 __result = CleanCopy("RIFT_INTROELEVATORCODE_3");

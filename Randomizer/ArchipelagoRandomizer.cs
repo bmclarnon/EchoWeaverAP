@@ -84,7 +84,7 @@ public class ArchipelagoRandomizer : IRandomizer
                 }
                 catch (Exception e)
                 {
-                    Plugin.Logger?.LogError($"Loading failed: {e}");
+                    Plugin.Logger!.LogError($"Loading failed: {e}");
                 }
             }
             return () =>
@@ -116,7 +116,7 @@ public class ArchipelagoRandomizer : IRandomizer
         _attemptingConnection = true;
 
         string msg = $"Connecting to {server} as {user}.";
-        Plugin.Logger?.LogInfo(msg);
+        Plugin.Logger!.LogInfo(msg);
         _logOverlay?.LogMessage(msg);
 
         if (Connected)
@@ -193,7 +193,7 @@ public class ArchipelagoRandomizer : IRandomizer
                     else if (_gameData?.RoomSeed != session.RoomState.Seed || _gameData?.Slot != session.ConnectionInfo.Slot)
                     {
                         string msg = "Remote game does not match local save data; consider resetting local data.";
-                        Plugin.Logger?.LogWarning(msg);
+                        Plugin.Logger!.LogWarning(msg);
                         _logOverlay?.LogMessage($"<color=red>{msg}</color>");
                         session.Socket.ErrorReceived -= OnErrorReceived;
                         session.Socket.SocketClosed -= OnSocketClosed;
@@ -226,7 +226,7 @@ public class ArchipelagoRandomizer : IRandomizer
             {
                 var failure = (LoginFailure)result;
                 var msg = $"Failed to connect to {server} as {user}:\n    {string.Join("\n    ", failure.Errors)}";
-                Plugin.Logger?.LogWarning($"{msg}\nErrorCodes={string.Join(", ", failure.ErrorCodes)}");
+                Plugin.Logger!.LogWarning($"{msg}\nErrorCodes={string.Join(", ", failure.ErrorCodes)}");
                 _logOverlay?.LogMessage($"<color=red>{msg}</color>");
                 return () => { _attemptingConnection = false; };
             }
@@ -244,7 +244,7 @@ public class ArchipelagoRandomizer : IRandomizer
         _session?.MessageLog.OnMessageReceived -= OnMessageReceived;
         _session = null;
         string msg = "Disconnected from Archipelago server.";
-        Plugin.Logger?.LogInfo(msg);
+        Plugin.Logger!.LogInfo(msg);
         _logOverlay?.LogMessage(msg);
     }
 
@@ -253,7 +253,7 @@ public class ArchipelagoRandomizer : IRandomizer
         if (_gameData?.RemotelyCheckedLocations.Contains(locationId) == false &&
             _gameData?.LocallyCheckedLocations.Add(locationId) == true)
         {
-            Plugin.Logger?.LogDebug($"Location {locationId} has been checked");
+            Plugin.Logger!.LogDebug($"Location {locationId} has been checked");
             SaveAsync();
             if (Connected)
             {
@@ -351,14 +351,14 @@ public class ArchipelagoRandomizer : IRandomizer
             {
                 cause = cause.Replace("{Player}", player);
             }
-            Plugin.Logger?.LogInfo($"Sending DeathLink with cause={cause}");
+            Plugin.Logger!.LogInfo($"Sending DeathLink with cause={cause}");
             _deathLinkService?.SendDeathLink(new DeathLink(player, cause));
         }
     }
 
     public void Reset()
     {
-        Plugin.Logger?.LogInfo("Resetting cached Archipelago data");
+        Plugin.Logger!.LogInfo("Resetting cached Archipelago data");
         Disconnect();
         _gameData = null;
         _logOverlay?.Clear();
@@ -389,7 +389,7 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private void OnErrorReceived(Exception e, string message)
     {
-        Plugin.Logger?.LogWarning(message);
+        Plugin.Logger!.LogWarning(message);
         _logOverlay?.LogMessage($"<color=red>{message}</color>");
         if (!Connected)
         {
@@ -399,7 +399,7 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private void OnSocketClosed(string reason)
     {
-        Plugin.Logger?.LogWarning(reason);
+        Plugin.Logger!.LogWarning(reason);
         _logOverlay?.LogMessage($"<color=red>Archipelago server connection closed: {reason}</color>");
         _reconnectCoroutine ??= _plugin?.StartCoroutine(TryToReconnect());
     }
@@ -422,7 +422,7 @@ public class ArchipelagoRandomizer : IRandomizer
             yield return new WaitForSecondsRealtime(delay);
             if (Connected) break;
 
-            Plugin.Logger?.LogInfo(msg);
+            Plugin.Logger!.LogInfo(msg);
             _logOverlay?.LogMessage(msg);
             Reconnect();
         }
@@ -431,7 +431,7 @@ public class ArchipelagoRandomizer : IRandomizer
 
     private void OnMessageReceived(LogMessage message)
     {
-        Plugin.Logger?.LogInfo(message.ToString());
+        Plugin.Logger!.LogInfo(message.ToString());
         if (!_logOverlay) return;
 
         bool involvesCurrentPlayer = message.Parts.Any(p => p.Type == MessagePartType.Player && ((PlayerMessagePart)p).IsActivePlayer);
@@ -477,7 +477,7 @@ public class ArchipelagoRandomizer : IRandomizer
     private void OnDeathLinkReceivedHandler(DeathLink deathLink)
     {
         string msg = deathLink.Cause ?? $"{deathLink.Source} died.";
-        Plugin.Logger?.LogInfo(msg);
+        Plugin.Logger!.LogInfo(msg);
         _logOverlay?.LogMessage($"<color=yellow>{msg}</color>");
         ThreadingHelper.Instance.StartSyncInvoke(() => { OnDeathLinkReceived?.Invoke(); });
     }
@@ -522,7 +522,7 @@ public class ArchipelagoRandomizer : IRandomizer
             }
             catch (Exception e)
             {
-                Plugin.Logger?.LogError($"Saving failed: {e}");
+                Plugin.Logger!.LogError($"Saving failed: {e}");
             }
 
             return () =>

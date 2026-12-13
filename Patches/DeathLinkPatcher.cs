@@ -87,6 +87,8 @@ public class DeathLinkPatcher
 
         private static void OnPlayerDeath(DamageInfo damageInfo)
         {
+            if (Plugin.Randomizer == null) return;
+
             var info = damageInfo;  // Suppress incorrect Harmony003 warning.
             string? cause;
             switch (info.DamageType)
@@ -121,7 +123,7 @@ public class DeathLinkPatcher
                     {
                         if (info.Src != null)
                         {
-                            Plugin.Logger?.LogDebug($"Saw InstantKill death without a custom description; Src={info.Src}");
+                            Plugin.Logger!.LogDebug($"Saw InstantKill death without a custom description; Src={info.Src}");
                         }
                         cause = "{Player} took overwhelming damage.";
                     }
@@ -193,13 +195,13 @@ public class DeathLinkPatcher
                     {
                         if (info.Src != null)
                         {
-                            Plugin.Logger?.LogDebug($"Saw {info.DamageType} death without a custom description; Src={info.Src}");
+                            Plugin.Logger!.LogDebug($"Saw {info.DamageType} death without a custom description; Src={info.Src}");
                         }
                         cause = null;
                     }
                     break;
             }
-            Plugin.Randomizer?.SendDeathLink(cause);
+            Plugin.Randomizer.SendDeathLink(cause);
         }
 
         private static bool HasSource(DamageInfo damageInfo, string substr)

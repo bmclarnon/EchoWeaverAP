@@ -16,7 +16,7 @@ public class AchievementManagerPatcher
     {
         static bool Prefix()
         {
-            return false;
+            return Plugin.Randomizer != null;
         }
     }
 }
