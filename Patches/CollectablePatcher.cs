@@ -745,6 +745,61 @@ public class CollectablePatcher
         }
     }
 
+    /// <summary>
+    /// Adds new collectable locations if used by the Randomizer.
+    /// </summary>
+    [HarmonyPatch(typeof(ChunkManager))]
+    [HarmonyPatch("Start")]
+    public class ChunkManager_Start_Patch
+    {
+        private static readonly AccessTools.FieldRef<EchoWeaverAssetManager, GameObject[]> s_upgradePrefabsRef =
+            AccessTools.FieldRefAccess<EchoWeaverAssetManager, GameObject[]>("upgradePrefabs");
+        private static readonly AccessTools.FieldRef<SaveID, string> s_fullIDRef =
+            AccessTools.FieldRefAccess<SaveID, string>("fullID");
+
+        private static readonly Dictionary<string, (long, Vector3)[]> s_newLocations = new()
+        {
+            ["Starting Room(Clone)"] = [(0x600, new Vector3(20.63f, -179.35f, 0f))],
+            ["Tutorial - NW Slide+Jump(Clone)"] = [(0x601, new Vector3(-233.61f, -125.74f, 0f))],
+            ["Glaive Training 2 - Upper(Clone)"] = [(0x602, new Vector3(488.22f, -78.85f, 0f))],
+        };
+
+        private static GameObject? s_prefab;
+
+        static void Prefix(ChunkManager __instance, List<GameObject> ___rollingAwake)
+        {
+            if (Plugin.Randomizer == null || !s_newLocations.TryGetValue(__instance.name, out var locations)) return;
+
+            foreach (var (locationId, position) in locations)
+            {
+                if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) &&
+                    s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
+                {
+                    s_prefab ??= GetPrefab();
+                    GameObject obj = UnityEngine.Object.Instantiate(s_prefab, __instance.transform);
+                    obj.SetActive(false);
+                    obj.transform.position = position;
+                    s_fullIDRef(obj.AddComponent<SaveID>()) = saveId;
+                    obj.AddComponent<SimpleSaveable>().SaveAcrossLoops = true;
+                    ___rollingAwake.Add(obj);
+                }
+            }
+        }
+
+        private static GameObject GetPrefab()
+        {
+            foreach (GameObject g in s_upgradePrefabsRef(EchoWeaverAssetManager.Instance))
+            {
+                if (g.GetComponent<Collectable>()?.Type == KeyItem.CalcifiedEnth)
+                {
+                    return g;
+                }
+            }
+            Plugin.Logger!.LogWarning("Failed to find CalcifiedEnth prefab");
+            return s_upgradePrefabsRef(EchoWeaverAssetManager.Instance).First();
+        }
+    }
+
     private static bool TryGetSaveId(Collectable collectable, out string saveId)
     {
         Transform transform = collectable.transform;
@@ -957,6 +1012,11 @@ public class CollectablePatcher
         {0x403, "/Central Island/Pickups/Time Upgrade Collectable/ed9784dd"},
 
         // 0x500 (Z's shop) are handled by ZaramondusPatcher.
+
+        // Randomizer-specific locations
+        {0x600, $"/{MyPluginInfo.PLUGIN_NAME}/Pickups/Start Room Collectable"},
+        {0x601, $"/{MyPluginInfo.PLUGIN_NAME}/Pickups/Slide Tutorial Collectable"},
+        {0x602, $"/{MyPluginInfo.PLUGIN_NAME}/Pickips/Advanced Research Collectable"}
     };
     private static readonly Dictionary<string, long> s_locationIdsBySaveId = s_locationSaveIdsByLocationId.ToDictionary(e => e.Value, e => e.Key);
 }
