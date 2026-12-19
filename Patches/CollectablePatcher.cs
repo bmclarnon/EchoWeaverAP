@@ -329,16 +329,29 @@ public class CollectablePatcher
     [HarmonyPatch("loadCopyForLanguage")]
     public static class GameCopy_loadCopyForLanguage_Patch
     {
+        private const string DoubleJumpDesc = @"<crit>You can jump again in mid-air.</crit>
+
+<i>The researchers never understood how the weavers could jump off the air as if it were solid ground, but it was hardly the most miraculous of their abilities. We don't need to understand it either to reach new heights.</i>";
+        private const string WallJumpDesc = @"<crit>You can repeatedly leap off walls.</crit>
+
+<i>The researchers quickly learned not to keep the weavers in open-topped cages after Subject 5 was found wandering around the facility looking for Navene. A few researchers started studying how high the weavers could climb, but the project was cancelled after exceeding its construction budget.</i>";
+        private const string GlideDesc = @"<crit>Enables gliding through the air after healing.</crit>
+
+<i>Very few test subjects demonstrated any aptitude for gliding, and even fewer were able to maintain momentum or jump again out of a glide. But those that could were observed crossing incredible distances and navigating treacherous obstacles.</i>";
+        private const string IvoSeedDesc = @"<crit>One of the many seeds Ivo lost across Provenance.</crit>
+
+<i>While these seeds aren't nearly as potent as the ones we're planting for Ivo, there sure are a lot of them. If we can return enough of them to Ivo, he'll surely reward us.</i>";
+
         static void Postfix(Dictionary<string, (string copy, string speaker, string agent)> _mapping)
         {
             if (Plugin.Randomizer == null) return;
 
-            _mapping["UI_DOUBLEJUMP_NAME"] = ("Anti-Grav Boost", string.Empty, string.Empty);
-            _mapping["UI_DOUBLEJUMP_POPUPDESC"] = ("Enables a second jump.", string.Empty, string.Empty);
-            _mapping["UI_REACH_NAME"] = ("Mag Suit", string.Empty, string.Empty);
-            _mapping["UI_REACH_POPUPDESC"] = ("Enables jumping off of walls.", string.Empty, string.Empty);
-            _mapping["UI_INPLACERECALL_NAME"] = ("Enth Cloak", string.Empty, string.Empty);
-            _mapping["UI_INPLACERECALL_POPUPDESC"] = ("Enables gliding after healing.", string.Empty, string.Empty);
+            _mapping["UI_DOUBLEJUMP_NAME"] = ("Double Jump", string.Empty, string.Empty);
+            _mapping["UI_DOUBLEJUMP_DESC"] = (DoubleJumpDesc, string.Empty, string.Empty);
+            _mapping["UI_REACH_NAME"] = ("Wall Jump", string.Empty, string.Empty);
+            _mapping["UI_REACH_DESC"] = (WallJumpDesc, string.Empty, string.Empty);
+            _mapping["UI_INPLACERECALL_NAME"] = ("Glide", string.Empty, string.Empty);
+            _mapping["UI_INPLACERECALL_DESC"] = (GlideDesc, string.Empty, string.Empty);
             _mapping["UI_INTERMINDSEPARATION_NAME"] = ("Otherworldly Item", string.Empty, string.Empty);
             _mapping["UI_INTERMINDSEPARATION_POPUPDESC"] = ("An unknown Archipelago item.", string.Empty, string.Empty);
         }
@@ -399,8 +412,9 @@ public class CollectablePatcher
     public static class InventoryItemMetadata_GetKeyItem_Patch
     {
         private static readonly KeyItemInfo[] s_keyItemOverrides = [
-            new KeyItemInfo(null, string.Empty, null, false, PopupType.Lead, KeyItem.Reach),
-            new KeyItemInfo(null, string.Empty, null, false, PopupType.Lead, KeyItem.InPlaceRecall),
+            new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.DoubleJump),
+            new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.Reach),
+            new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.InPlaceRecall),
             new KeyItemInfo(null, string.Empty, null, false, PopupType.Lead, KeyItem.IntermindSeparation),
         ];
 
@@ -436,7 +450,11 @@ public class CollectablePatcher
         {
             if (Plugin.Randomizer != null)
             {
-                __result ??= s_keyItemOverrides.SingleOrDefault(i => (KeyItem)i.ItemType == _ki);
+                var info = s_keyItemOverrides.SingleOrDefault(i => (KeyItem)i.ItemType == _ki);
+                if (info != null)
+                {
+                    __result = info;
+                }
             }
         }
     }
@@ -455,15 +473,15 @@ public class CollectablePatcher
                 switch (_item)
                 {
                     case KeyItem.DoubleJump:
-                        __result = LoadSprite("EchoWeaverAP.Resources.DoubleJump.png", 156, 192);
+                        __result = LoadSprite("EchoWeaverAP.Resources.DoubleJump.png", 156, 192, _item);
                         break;
 
                     case KeyItem.Reach:
-                        __result = LoadSprite("EchoWeaverAP.Resources.WallJump.png", 176, 176);
+                        __result = LoadSprite("EchoWeaverAP.Resources.WallJump.png", 176, 176, _item);
                         break;
 
                     case KeyItem.InPlaceRecall:
-                        __result = LoadSprite("EchoWeaverAP.Resources.Glide.png", 176, 176);
+                        __result = LoadSprite("EchoWeaverAP.Resources.Glide.png", 176, 176, _item);
                         break;
 
                     case KeyItem.IntermindSeparation:
@@ -474,6 +492,25 @@ public class CollectablePatcher
                         break;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Adds BigItemOverlay support for more KeyItem sprites.
+    /// </summary>
+    [HarmonyPatch(typeof(BigItemOverlay))]
+    [HarmonyPatch("Awake")]
+    public static class BigItemOverlay_Awake_Patch
+    {
+        static void Postfix(ref Sprite[] ___keyItemSprites)
+        {
+            ___keyItemSprites =
+            [
+                .. ___keyItemSprites,
+                LoadSprite("EchoWeaverAP.Resources.DoubleJump.png", 156, 192, KeyItem.DoubleJump),
+                LoadSprite("EchoWeaverAP.Resources.WallJump.png", 176, 176, KeyItem.Reach),
+                LoadSprite("EchoWeaverAP.Resources.Glide.png", 176, 176, KeyItem.InPlaceRecall),
+            ];
         }
     }
 
@@ -714,7 +751,7 @@ public class CollectablePatcher
 
     private static readonly Dictionary<string, Sprite> s_spriteCache = [];
 
-    private static Sprite LoadSprite(string resourceName, int width, int height)
+    private static Sprite LoadSprite(string resourceName, int width, int height, KeyItem? keyItem = null)
     {
         if (s_spriteCache.TryGetValue(resourceName, out Sprite sprite))
         {
@@ -736,10 +773,16 @@ public class CollectablePatcher
         }
         var texture = new Texture2D(width, height, TextureFormat.DXT1, false);
         ImageConversion.LoadImage(texture, buffer);
-        return s_spriteCache[resourceName] = Sprite.Create(
+        sprite = Sprite.Create(
             texture,
             new Rect(0, 0, texture.width, texture.height),
             new Vector2(0.5f, 0.5f));
+        // The name is required by BigItemOverlay.
+        if (keyItem != null)
+        {
+            sprite.name = keyItem.ToString();
+        }
+        return s_spriteCache[resourceName] = sprite;
     }
 
     private static readonly Dictionary<long, KeyItem> s_keyItemsByItemId = new()
