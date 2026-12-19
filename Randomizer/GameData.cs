@@ -95,6 +95,25 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
     }
 
     [JsonIgnore]
+    private int[]? _pumphouseCode;
+
+    /// <summary>
+    /// Randomized pipe solution for the Pumphouse.
+    /// </summary>
+    [JsonIgnore]
+    public int[] PumphouseCode
+    {
+        get
+        {
+            if (_pumphouseCode == null && GetSetting<object>("pumphouse", null) is JToken t)
+            {
+                _pumphouseCode = t.ToObject<int[]>();
+            }
+            return _pumphouseCode ?? [];
+        }
+    }
+
+    [JsonIgnore]
     private float? _damageMultiplier;
 
     /// <summary>

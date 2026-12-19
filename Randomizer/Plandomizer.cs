@@ -18,6 +18,7 @@ public class Plandomizer : IRandomizer
     public event Action<long>? OnLocationCheckedRemotely { add { } remove { } }
     public event Action? OnDeathLinkReceived { add { } remove { } }
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
+    public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
 
     public string Seed { get; private set; } = string.Empty;
     private readonly GameData? _gameData;
