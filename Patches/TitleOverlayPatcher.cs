@@ -114,7 +114,7 @@ public class TitleOverlayPatcher
             return AccessTools.Method(AccessTools.TypeByName(nameof(FileSelectPanel)), "slotIndexOf");
         }
 
-        static void SlotIndexOfPostfix(ref int __result)
+        static void Postfix(ref int __result)
         {
             if (Plugin.Randomizer != null && __result > 0)
             {
