@@ -55,6 +55,26 @@ public class CollectablePatcher
     }
 
     /// <summary>
+    /// Converts progressive items to the next KeyItem to receive.
+    /// </summary>
+    private static KeyItem ConvertProgressiveItems(KeyItem keyItem)
+    {
+        if (s_progressiveItems.TryGetValue(keyItem, out KeyItem[] items))
+        {
+            foreach (KeyItem item in items)
+            {
+                if (!PlayerData.HasItem(item))
+                {
+                    return item;
+                }
+            }
+            // Disable the pickup if the player has already obtained all versions.
+            return KeyItem.None;
+        }
+        return keyItem;
+    }
+
+    /// <summary>
     /// Replaces collectable sprite and pickup reward.
     /// </summary>
     [HarmonyPatch(typeof(ShakeAbsorbable))]
@@ -203,6 +223,19 @@ public class CollectablePatcher
     [HarmonyPatch("onAbsorbComplete")]
     public static class Collectable_onAbsorbComplete_Patch
     {
+        static void Prefix(ref KeyItem ___keyItemToPickup, ref bool ___isKeyItem)
+        {
+            // Replace progressive items with the next item to receive.
+            if (Plugin.Randomizer != null && ___isKeyItem)
+            {
+                ___keyItemToPickup = ConvertProgressiveItems(___keyItemToPickup);
+                if (___keyItemToPickup == KeyItem.None)
+                {
+                    ___isKeyItem = false;
+                }
+            }
+        }
+
         static void Postfix(Collectable __instance)
         {
             if (Plugin.Randomizer != null &&
@@ -274,11 +307,15 @@ public class CollectablePatcher
                     }
 
                     Plugin.Logger!.LogInfo($"Received {keyItem} from server.");
-                    var (success, firstTime) = PlayerData.AddItemToPlayer(keyItem);
-                    if (success)
+                    keyItem = ConvertProgressiveItems(keyItem);
+                    if (keyItem != KeyItem.None)
                     {
-                        Collectable.OpenPopupOverlay(keyItem, firstTime);
-                        GameManager.SavePlayerData(true);
+                        var (success, firstTime) = PlayerData.AddItemToPlayer(keyItem);
+                        if (success)
+                        {
+                            Collectable.OpenPopupOverlay(keyItem, firstTime);
+                            GameManager.SavePlayerData(true);
+                        }
                     }
                 }
             }
@@ -713,6 +750,7 @@ public class CollectablePatcher
         // Glaive abilities.
         {10, KeyItem.GlaiveRecall},
         {11, KeyItem.RecallImpulse},
+        {12, KeyItem.Glaive},  // Progressive glaive
 
         // Revelations.
         {20, KeyItem.GlaiveWarp},  // Revelation of Folding
@@ -735,6 +773,11 @@ public class CollectablePatcher
         {43, KeyItem.CalcifiedEnth},
     };
     public static IEnumerable<KeyItem> AllKeyItems => s_keyItemsByItemId.Values;
+
+    private static readonly Dictionary<KeyItem, KeyItem[]> s_progressiveItems = new()
+    {
+        {KeyItem.Glaive, [KeyItem.GlaiveRecall, KeyItem.GlaiveWarp, KeyItem.RecallImpulse]},
+    };
 
     private static readonly Dictionary<long, string> s_locationSaveIdsByLocationId = new()
     {
