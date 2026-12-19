@@ -45,7 +45,7 @@ public class Plandomizer : IRandomizer
                 ?? throw new InvalidOperationException("SlotData is invalid");
             var scoutedLocations = data["Locations"].ToObject<Dictionary<long, long>>()?.ToDictionary(
                 e => e.Key,
-                e => (ItemId: e.Value, Importance: ItemImportance.Useful, Description: (string?)null)
+                e => (ItemId: e.Value, Importance: ItemImportance.Useful, Name: (string?)null, Description: (string?)null)
             )
                 ?? throw new InvalidOperationException("Locations is invalid");
             _gameData = new GameData(string.Empty, 0, slotData, scoutedLocations);
@@ -84,18 +84,20 @@ public class Plandomizer : IRandomizer
         return false;
     }
 
-    public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? description)
+    public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? name, out string? description)
     {
         if (_gameData?.ScoutedLocations.TryGetValue(locationId, out var result) == true)
         {
             itemId = result.ItemId;
             importance = result.Importance;
+            name = result.Name;
             description = result.Description;
             return true;
         }
 
         itemId = default;
         importance = default;
+        name = default;
         description = default;
         return false;
     }

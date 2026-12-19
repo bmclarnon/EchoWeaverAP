@@ -11,7 +11,7 @@ using UnityEngine.UIElements.Collections;
 
 namespace EchoWeaverAP.Randomizer;
 
-class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, Dictionary<long, (long ItemId, ItemImportance Importance, string? Description)> scoutedLocations)
+class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, Dictionary<long, (long ItemId, ItemImportance Importance, string? Name, string? Description)> scoutedLocations)
 {
     /// <summary>
     /// The Archipelago room seed, for preventing using an existing save with a new seed.
@@ -31,7 +31,7 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
     /// <summary>
     /// The items in each location.
     /// </summary>
-    public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string? Description)> ScoutedLocations = new(scoutedLocations);
+    public ReadOnlyDictionary<long, (long ItemId, ItemImportance Importance, string? Name, string? Description)> ScoutedLocations = new(scoutedLocations);
 
     /// <summary>
     /// Locations that were first checked locally.

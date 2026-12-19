@@ -20,6 +20,8 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class CollectablePatcher
 {
+    internal static string? CurrentItemDescriptionOverride = null;
+
     internal class ItemDescriptionOverride : MonoBehaviour
     {
         public string? Description { get; set; }
@@ -48,7 +50,7 @@ public class CollectablePatcher
         // item. If we mark the location as collected in the second case, the item will be
         // ignored when it's received later. We address this by only marking the location as
         // completed if it it doesn't belong to this world.
-        if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
+        if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var description) == true &&
             itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
         {
             SetLocationCheckedRemotely(saveId);
@@ -85,6 +87,7 @@ public class CollectablePatcher
         private static readonly List<(Collectable c, long locationId)> s_deferredCollectables = [];
 
         private static Sprite? s_ivoSeed;
+        private static Sprite? s_map;
 
         static void Prefix(ShakeAbsorbable __instance)
         {
@@ -99,8 +102,8 @@ public class CollectablePatcher
                     // These collectables should be queued until the randomizer has finished initializing.
                     s_deferredCollectables.Add((c, locationId));
                 }
-                else if (Plugin.Randomizer.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) &&
-                        s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
+                else if (Plugin.Randomizer.TryPeekLocation(locationId, out var itemId, out var importance, out var name, out var desc) &&
+                        KeyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
                     UpdateCollectable(c, keyItem, importance, desc);
                 }
@@ -111,8 +114,8 @@ public class CollectablePatcher
         {
             foreach (var (c, locationId) in s_deferredCollectables)
             {
-                if (Plugin.Randomizer!.TryPeekLocation(locationId, out var itemId, out var importance, out var desc) == true &&
-                    s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
+                if (Plugin.Randomizer!.TryPeekLocation(locationId, out var itemId, out var importance, out var name, out var desc) == true &&
+                    KeyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
                     UpdateCollectable(c, keyItem, importance, desc);
                 }
@@ -142,6 +145,17 @@ public class CollectablePatcher
                         s_ivoSeed ??= Resources.FindObjectsOfTypeAll<SpriteAtlas>()
                             .First(a => a.name == "Biome Common Atlas")
                             .GetSprite("Ivo_Seed"),
+                    KeyItem.MapOfTunnels or
+                    KeyItem.MapOfSurface or
+                    KeyItem.MapOfLake or
+                    KeyItem.MapOfUpperChurch or
+                    KeyItem.MapOfLowerChurch or
+                    KeyItem.MapOfSky or
+                    KeyItem.MapOfSpillways or
+                    KeyItem.MapOfGreatLoom =>
+                        s_map ??= Resources.FindObjectsOfTypeAll<SpriteAtlas>()
+                            .First(a => a.name == "Common UI Atlas")
+                            .GetSprite("ZFinalMap"),
                     _ => EchoWeaverAssetManager.GetKeyItemSprite(keyItem),
                 };
 
@@ -291,7 +305,7 @@ public class CollectablePatcher
                 if (Plugin.Randomizer.TryReceiveItem(ref token, out long itemId, out long? locationId) == true)
                 {
                     PlayerData.Instance.VariableSaveData.SetInt(TokenSaveId, token);
-                    if (!s_keyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
+                    if (!KeyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                     {
                         Plugin.Logger!.LogWarning($"Received unsupported ItemId {itemId}");
                         return;
@@ -343,6 +357,7 @@ public class CollectablePatcher
         {
             if (Plugin.Randomizer == null) return;
 
+            _mapping["LOCATION_GREATLOOM"] = ("Provenance", string.Empty, string.Empty);
             _mapping["UI_DOUBLEJUMP_NAME"] = ("Double Jump", string.Empty, string.Empty);
             _mapping["UI_DOUBLEJUMP_DESC"] = (DoubleJumpDesc, string.Empty, string.Empty);
             _mapping["UI_REACH_NAME"] = ("Wall Jump", string.Empty, string.Empty);
@@ -363,24 +378,22 @@ public class CollectablePatcher
     [HarmonyPatch(nameof(Collectable.OpenPopupOverlay), [typeof(Collectable), typeof(bool)])]
     public static class Collectable_OpenPopupOverlay1_Patch
     {
-        internal static ItemDescriptionOverride? CurrentOverride;
-
         static void Prefix(Collectable _collectable)
         {
             if (_collectable.gameObject.TryGetComponent(out ItemDescriptionOverride ido))
             {
-                CurrentOverride = ido;
+                CurrentItemDescriptionOverride = ido.Description;
             }
         }
 
         static void Postfix()
         {
-            CurrentOverride = null;
+            CurrentItemDescriptionOverride = null;
         }
     }
 
     /// <summary>
-    /// Uses the current Collectable's ItemDescriptionOverride (if any) in popups.
+    /// Uses the current item description override (if any) in popups.
     /// </summary>
     [HarmonyPatch(typeof(Collectable))]
     [HarmonyPatch(nameof(Collectable.OpenPopupOverlay), [typeof(KeyItem), typeof(bool)])]
@@ -399,7 +412,7 @@ public class CollectablePatcher
 
         private static string GetPopupDescription(ItemInfo itemInfo)
         {
-            return Collectable_OpenPopupOverlay1_Patch.CurrentOverride?.Description ?? itemInfo.PopupDescription;
+            return CurrentItemDescriptionOverride ?? itemInfo.PopupDescription;
         }
     }
 
@@ -785,7 +798,7 @@ public class CollectablePatcher
         return s_spriteCache[resourceName] = sprite;
     }
 
-    private static readonly Dictionary<long, KeyItem> s_keyItemsByItemId = new()
+    internal static readonly Dictionary<long, KeyItem> KeyItemsByItemId = new()
     {
         // Placeholder for items from other worlds.
         {-1, KeyItem.IntermindSeparation},
@@ -815,14 +828,32 @@ public class CollectablePatcher
         {42, KeyItem.DriedTear},
         {43, KeyItem.CalcifiedEnth},
 
+        // Maps.
+        {50, KeyItem.MapOfTunnels},
+        {51, KeyItem.MapOfSurface},
+        {52, KeyItem.MapOfLake},
+        {53, KeyItem.MapOfUpperChurch},
+        {54, KeyItem.MapOfLowerChurch},
+        {55, KeyItem.MapOfSky},
+        {56, KeyItem.MapOfSpillways},
+        {57, KeyItem.MapOfGreatLoom},
+
         // Randomizer-specific items.
         {60, KeyItem.FracturedMemory},  // Seed (Seed Hunt)
     };
-    public static IEnumerable<KeyItem> AllKeyItems => s_keyItemsByItemId.Values;
+    public static IEnumerable<KeyItem> AllKeyItems => KeyItemsByItemId.Values;
 
     private static readonly Dictionary<KeyItem, KeyItem[]> s_progressiveItems = new()
     {
         {KeyItem.Glaive, [KeyItem.GlaiveRecall, KeyItem.GlaiveWarp, KeyItem.RecallImpulse]},
+        {KeyItem.MapOfTunnels, [KeyItem.MapOfTunnels, KeyItem.SecretsMapOfTunnels]},
+        {KeyItem.MapOfSurface, [KeyItem.MapOfSurface, KeyItem.SecretsMapOfSurface]},
+        {KeyItem.MapOfLake, [KeyItem.MapOfLake, KeyItem.SecretsMapOfLake]},
+        {KeyItem.MapOfUpperChurch, [KeyItem.MapOfUpperChurch, KeyItem.SecretsMapOfUpperChurch]},
+        {KeyItem.MapOfLowerChurch, [KeyItem.MapOfLowerChurch, KeyItem.SecretsMapOfLowerChurch]},
+        {KeyItem.MapOfSky, [KeyItem.MapOfSky, KeyItem.SecretsMapOfSky]},
+        {KeyItem.MapOfSpillways, [KeyItem.MapOfSpillways, KeyItem.SecretsMapOfSpillways]},
+        {KeyItem.MapOfGreatLoom, [KeyItem.MapOfGreatLoom, KeyItem.MapOfChurchElevator]},
     };
 
     private static readonly Dictionary<long, string> s_locationSaveIdsByLocationId = new()
@@ -924,6 +955,8 @@ public class CollectablePatcher
         {0x401, "/Town Main/Pickups/Time Upgrade Collectable (1)/e8782c4b"},
         {0x402, "/Marrow-to-Church Connection/Pickups/Time Upgrade Collectable/c9c8bf2c"},
         {0x403, "/Central Island/Pickups/Time Upgrade Collectable/ed9784dd"},
+
+        // 0x500 (Z's shop) are handled by ZaramondusPatcher.
     };
     private static readonly Dictionary<string, long> s_locationIdsBySaveId = s_locationSaveIdsByLocationId.ToDictionary(e => e.Value, e => e.Key);
 }

@@ -180,8 +180,9 @@ public class ArchipelagoRandomizer : IRandomizer
                     {
                         var itemId = e.Value.Player == session.Players.ActivePlayer ? e.Value.ItemId : -1;
                         var importance = e.Value.Flags.HasFlag(ItemFlags.Advancement) ? ItemImportance.Progression : e.Value.Flags.HasFlag(ItemFlags.NeverExclude) ? ItemImportance.Useful : e.Value.Flags.HasFlag(ItemFlags.Trap) ? ItemImportance.Trap : ItemImportance.Filler;
+                        var name = itemId == -1 ? e.Value.ItemDisplayName : null;
                         var description = itemId == -1 ? $"{e.Value.ItemDisplayName} from {session.Players.GetPlayerAlias(e.Value.Player)}'s world" : null;
-                        return (itemId, importance, description);
+                        return (itemId, importance, name, description);
                     });
                     gameData = new GameData(session.RoomState.Seed, session.ConnectionInfo.Slot, success.SlotData, scoutedLocations);
                 }
@@ -289,12 +290,13 @@ public class ArchipelagoRandomizer : IRandomizer
         return false;
     }
 
-    public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? description)
+    public bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? name, out string? description)
     {
         if (_gameData?.ScoutedLocations.TryGetValue(locationId, out var result) == true)
         {
             itemId = result.ItemId;
             importance = result.Importance;
+            name = result.Name;
             description = result.Description;
             return true;
         }
@@ -302,6 +304,7 @@ public class ArchipelagoRandomizer : IRandomizer
         {
             itemId = default;
             importance = default;
+            name = default;
             description = default;
             return false;
         }
