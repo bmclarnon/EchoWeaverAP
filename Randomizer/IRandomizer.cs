@@ -37,6 +37,11 @@ public interface IRandomizer
     event Action? OnDeathLinkReceived;
 
     /// <summary>
+    /// The number of seeds that must be found to complete the SeedHunt goal, or 0 if disabled.
+    /// </summary>
+    int SeedHuntGoal { get; }
+
+    /// <summary>
     /// A multiplier for damage received by the player.
     /// </summary>
     float DamageMultiplier { get; }

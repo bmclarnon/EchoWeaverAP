@@ -11,6 +11,7 @@ using HarmonyLib;
 using UnityEngine;
 using EchoWeaverAP.Randomizer;
 using geode;
+using UnityEngine.U2D;
 
 namespace EchoWeaverAP.Patches;
 
@@ -83,6 +84,8 @@ public class CollectablePatcher
     {
         private static readonly List<(Collectable c, long locationId)> s_deferredCollectables = [];
 
+        private static Sprite? s_ivoSeed;
+
         static void Prefix(ShakeAbsorbable __instance)
         {
             if (Plugin.Randomizer != null &&
@@ -127,26 +130,20 @@ public class CollectablePatcher
             if (prefab != keyItem)
             {
                 // Archipelago items have different sprites based on importance.
-                Sprite? sprite = null;
-                if (keyItem == KeyItem.IntermindSeparation)
+                Sprite? sprite = keyItem switch
                 {
-                    switch (importance)
+                    KeyItem.IntermindSeparation => importance switch
                     {
-                        case Randomizer.ItemImportance.Progression:
-                        case Randomizer.ItemImportance.Useful:
-                        case Randomizer.ItemImportance.Trap:
-                            sprite = LoadSprite("EchoWeaverAP.Resources.ArchipelagoProgression.png", 176, 176);
-                            break;
-
-                        case Randomizer.ItemImportance.Filler:
-                            sprite = LoadSprite("EchoWeaverAP.Resources.ArchipelagoFiller.png", 176, 176);
-                            break;
-                    }
-                }
-                else
-                {
-                    sprite = EchoWeaverAssetManager.GetKeyItemSprite(keyItem);
-                }
+                        ItemImportance.Progression or ItemImportance.Useful or ItemImportance.Trap =>
+                            LoadSprite("EchoWeaverAP.Resources.ArchipelagoProgression.png", 176, 176),
+                        _ => LoadSprite("EchoWeaverAP.Resources.ArchipelagoFiller.png", 176, 176),
+                    },
+                    KeyItem.FracturedMemory =>
+                        s_ivoSeed ??= Resources.FindObjectsOfTypeAll<SpriteAtlas>()
+                            .First(a => a.name == "Biome Common Atlas")
+                            .GetSprite("Ivo_Seed"),
+                    _ => EchoWeaverAssetManager.GetKeyItemSprite(keyItem),
+                };
 
                 if (sprite != null)
                 {
@@ -354,6 +351,8 @@ public class CollectablePatcher
             _mapping["UI_INPLACERECALL_DESC"] = (GlideDesc, string.Empty, string.Empty);
             _mapping["UI_INTERMINDSEPARATION_NAME"] = ("Otherworldly Item", string.Empty, string.Empty);
             _mapping["UI_INTERMINDSEPARATION_POPUPDESC"] = ("An unknown Archipelago item.", string.Empty, string.Empty);
+            _mapping["UI_FRACTUREDMEMORY_NAME"] = ("Ivo Seed", string.Empty, string.Empty);
+            _mapping["UI_FRACTUREDMEMORY_POPUPDESC"] = (IvoSeedDesc, string.Empty, string.Empty);
         }
     }
 
@@ -412,6 +411,7 @@ public class CollectablePatcher
     public static class InventoryItemMetadata_GetKeyItem_Patch
     {
         private static readonly KeyItemInfo[] s_keyItemOverrides = [
+            new KeyItemInfo(null, string.Empty, null, false, PopupType.Lead, KeyItem.FracturedMemory),
             new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.DoubleJump),
             new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.Reach),
             new KeyItemInfo(null, string.Empty, null, false, PopupType.Big, KeyItem.InPlaceRecall),
@@ -814,6 +814,9 @@ public class CollectablePatcher
         {41, KeyItem.HealStrength},
         {42, KeyItem.DriedTear},
         {43, KeyItem.CalcifiedEnth},
+
+        // Randomizer-specific items.
+        {60, KeyItem.FracturedMemory},  // Seed (Seed Hunt)
     };
     public static IEnumerable<KeyItem> AllKeyItems => s_keyItemsByItemId.Values;
 

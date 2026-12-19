@@ -57,8 +57,17 @@
     <Reference Include="space-game" Private="false">
       <HintPath>lib/space-game.dll</HintPath>
     </Reference>
+    <Reference Include="NodeCanvas" Private="false">
+      <HintPath>lib/NodeCanvas.dll</HintPath>
+    </Reference>
+    <Reference Include="ParadoxNotion" Private="false">
+      <HintPath>lib/ParadoxNotion.dll</HintPath>
+    </Reference>
     <Reference Include="Unity.InputSystem" Private="false">
       <HintPath>lib/Unity.InputSystem.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro" Private="false">
+      <HintPath>lib/UnityEngine.TextMeshPro.dll</HintPath>
     </Reference>
     <Reference Include="UnityEngine.UI" Private="false">
       <HintPath>lib/UnityEngine.UI.dll</HintPath>

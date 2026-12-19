@@ -10,4 +10,5 @@ public enum Goal
 {
     BreakTheCycle = 1,
     BetterWithFriends = 2,
+    SeedHunt = 3,
 }
