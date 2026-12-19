@@ -17,40 +17,39 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class DeathLinkPatcher
 {
+    private static void Start()
+    {
+        Plugin.Randomizer?.OnDeathLinkReceived += OnDeathLinkReceived;
+    }
+
+    private static void OnDestroy()
+    {
+        Plugin.Randomizer?.OnDeathLinkReceived -= OnDeathLinkReceived;
+    }
+
     /// <summary>
     /// Kills the player when a DeathLink event is received.
     /// </summary>
-    // Patching Awake ensures callbacks are registered after initialization is complete.
-    [HarmonyPatch(typeof(PlayerController))]
-    [HarmonyPatch("Awake")]
-    public static class PlayerController_Awake_Patch
+    private static void OnDeathLinkReceived()
     {
-        static void Postfix()
-        {
-            Plugin.Randomizer?.OnDeathLinkReceived += OnDeathLinkReceived;
-        }
+        ThreadingHelper.Instance.StartCoroutine(KillPlayer());
+    }
 
-        private static void OnDeathLinkReceived()
+    private static IEnumerator KillPlayer()
+    {
+        // Wait until the game is in a state to kill the player.
+        while (OverlayManager.AnyOverlayOpen ||
+            GameplayInputManager.Instance?.IsLocked == true ||
+            GameManager.Player?.InWarpSequence == true ||
+            GameManager.InstantZoneTransitionLock?.Locked == true)
         {
-            ThreadingHelper.Instance.StartCoroutine(KillPlayer());
-        }
+            // If the loop is restarted at any point, the player has effectively already died
+            // and the event can be ignored.
+            if (!GameManager.LoopHasStarted) yield break;
 
-        private static IEnumerator KillPlayer()
-        {
-            // Wait until the game is in a state to kill the player.
-            while (OverlayManager.AnyOverlayOpen ||
-                GameplayInputManager.Instance?.IsLocked == true ||
-                GameManager.Player?.InWarpSequence == true ||
-                GameManager.InstantZoneTransitionLock?.Locked == true)
-            {
-                // If the loop is restarted at any point, the player has effectively already died
-                // and the event can be ignored.
-                if (!GameManager.LoopHasStarted) yield break;
-
-                yield return null;
-            }
-            GameManager.Player?.InstantKill(null, DamageType.ManualReset);
+            yield return null;
         }
+        GameManager.Player?.InstantKill(null, DamageType.ManualReset);
     }
 
     /// <summary>

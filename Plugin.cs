@@ -1,6 +1,9 @@
 ﻿// SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
+using System;
+using System.Linq;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using EchoWeaverAP.Randomizer;
@@ -36,6 +39,12 @@ public class Plugin : BaseUnityPlugin
 #endif
 
         ApplyHarmonyPatches();
+        RunHarmonyStart();
+    }
+
+    private void OnDestroy()
+    {
+        RunHarmonyOnDestroy();
     }
 
     private void ApplyHarmonyPatches()
@@ -44,5 +53,21 @@ public class Plugin : BaseUnityPlugin
         Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
         harmony.PatchAll();
         Logger?.LogInfo("Harmony patches applied.");
+    }
+
+    private static void RunHarmonyStart()
+    {
+        foreach (Type t in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsClass && t.Namespace == "EchoWeaverAP.Patches"))
+        {
+            t.GetMethod("Start", BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, null);
+        }
+    }
+
+    private static void RunHarmonyOnDestroy()
+    {
+        foreach (Type t in Assembly.GetExecutingAssembly().GetTypes().Where(t => t.IsClass && t.Namespace == "EchoWeaverAP.Patches"))
+        {
+            t.GetMethod("OnDestroy", BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, null);
+        }
     }
 }
