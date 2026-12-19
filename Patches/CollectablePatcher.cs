@@ -51,7 +51,7 @@ public class CollectablePatcher
         // ignored when it's received later. We address this by only marking the location as
         // completed if it it doesn't belong to this world.
         if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var description) == true &&
-            itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
+            itemId == -1 && LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
         {
             SetLocationCheckedRemotely(saveId);
         }
@@ -310,7 +310,7 @@ public class CollectablePatcher
                         Plugin.Logger!.LogWarning($"Received unsupported ItemId {itemId}");
                         return;
                     }
-                    if (locationId != null && s_locationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
+                    if (locationId != null && LocationSaveIdsByLocationId.TryGetValue(locationId.Value, out string saveId) &&
                         !SetLocationCheckedRemotely(saveId))
                     {
                         Plugin.Logger!.LogDebug($"Ignoring receipt of {keyItem} in already checked location: {saveId}");
@@ -357,6 +357,7 @@ public class CollectablePatcher
         {
             if (Plugin.Randomizer == null) return;
 
+            _mapping["LOCATION_CHURCHELEVATOR"] = ("Provenance", string.Empty, string.Empty);
             _mapping["LOCATION_GREATLOOM"] = ("Provenance", string.Empty, string.Empty);
             _mapping["UI_DOUBLEJUMP_NAME"] = ("Double Jump", string.Empty, string.Empty);
             _mapping["UI_DOUBLEJUMP_DESC"] = (DoubleJumpDesc, string.Empty, string.Empty);
@@ -773,7 +774,7 @@ public class CollectablePatcher
             foreach (var (locationId, position) in locations)
             {
                 if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) &&
-                    s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
+                    LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
                 {
                     s_prefab ??= GetPrefab();
                     GameObject obj = UnityEngine.Object.Instantiate(s_prefab, __instance.transform);
@@ -911,7 +912,7 @@ public class CollectablePatcher
         {KeyItem.MapOfGreatLoom, [KeyItem.MapOfGreatLoom, KeyItem.MapOfChurchElevator]},
     };
 
-    private static readonly Dictionary<long, string> s_locationSaveIdsByLocationId = new()
+    internal static readonly Dictionary<long, string> LocationSaveIdsByLocationId = new()
     {
         // Calcified Enth locations
         {0x100, "/Reservoir (Grapple Tutorial)/Pickups/Calcified Enth Collectable/8c9d193b"},
@@ -1018,5 +1019,5 @@ public class CollectablePatcher
         {0x601, $"/{MyPluginInfo.PLUGIN_NAME}/Pickups/Slide Tutorial Collectable"},
         {0x602, $"/{MyPluginInfo.PLUGIN_NAME}/Pickips/Advanced Research Collectable"}
     };
-    private static readonly Dictionary<string, long> s_locationIdsBySaveId = s_locationSaveIdsByLocationId.ToDictionary(e => e.Value, e => e.Key);
+    private static readonly Dictionary<string, long> s_locationIdsBySaveId = LocationSaveIdsByLocationId.ToDictionary(e => e.Value, e => e.Key);
 }
