@@ -74,7 +74,7 @@ public interface IRandomizer
     /// <summary>
     /// Populates the item found at a location (if randomized).
     /// </summary>
-    bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? description);
+    bool TryPeekLocation(long locationId, out long itemId, out ItemImportance importance, out string? name, out string? description);
 
     /// <summary>
     /// Populates the randomized passcodes and buttons for a keypad.
