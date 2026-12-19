@@ -15,6 +15,41 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class TitleOverlayPatcher
 {
+    private static readonly AccessTools.FieldRef<OverlayManager> s_overlayManagerRef =
+        AccessTools.StaticFieldRefAccess<OverlayManager>(AccessTools.Field(typeof(OverlayManager), "instance"));
+    private static readonly AccessTools.FieldRef<OverlayManager, List<BaseOverlay>> s_activeOverlaysRef =
+        AccessTools.FieldRefAccess<OverlayManager, List<BaseOverlay>>("activeOverlays");
+    private static readonly AccessTools.FieldRef<TitleOverlay, RectTransform> s_buttonBackingRef =
+        AccessTools.FieldRefAccess<TitleOverlay, RectTransform>("buttonBacking");
+
+    private static void Start()
+    {
+        Plugin.Randomizer?.OnInitialized += ResetPlayColor;
+    }
+
+    private static void OnDestroy()
+    {
+        Plugin.Randomizer?.OnInitialized -= ResetPlayColor;
+    }
+
+    /// <summary>
+    /// Restores the color of the "Play" option when the Randomizer is initialized.
+    /// </summary>
+    private static void ResetPlayColor()
+    {
+        OverlayManager overlayManager = s_overlayManagerRef();
+        if (overlayManager != null)
+        {
+            foreach (BaseOverlay baseOverlay in s_activeOverlaysRef(overlayManager))
+            {
+                if (baseOverlay is TitleOverlay overlay)
+                {
+                    s_buttonBackingRef(overlay)?.GetComponent<CanvasRenderer>()?.SetColor(Color.white);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Prevents the game from starting until the Randomizer is ready.
     /// </summary>
@@ -63,42 +98,6 @@ public class TitleOverlayPatcher
             if (Plugin.Randomizer == null) return;
             s_buttonBackingRef(__instance)?.GetComponent<CanvasRenderer>()?.SetColor(
                 _newSelection.name == "play" && !Plugin.Randomizer.Initialized ? Disabled : Color.white);
-        }
-    }
-
-    /// <summary>
-    /// Restores the color of the "Play" option when the Randomizer is initialized.
-    /// </summary>
-    // Patching Awake ensures callbacks are registered after initialization is complete.
-    [HarmonyPatch(typeof(GameManager))]
-    [HarmonyPatch("Awake")]
-    public static class GameManager_Awake_Patch
-    {
-        private static readonly AccessTools.FieldRef<OverlayManager> s_overlayManagerRef =
-            AccessTools.StaticFieldRefAccess<OverlayManager>(AccessTools.Field(typeof(OverlayManager), "instance"));
-        private static readonly AccessTools.FieldRef<OverlayManager, List<BaseOverlay>> s_activeOverlaysRef =
-            AccessTools.FieldRefAccess<OverlayManager, List<BaseOverlay>>("activeOverlays");
-        private static readonly AccessTools.FieldRef<TitleOverlay, RectTransform> s_buttonBackingRef =
-            AccessTools.FieldRefAccess<TitleOverlay, RectTransform>("buttonBacking");
-
-        static void Postfix()
-        {
-            Plugin.Randomizer?.OnInitialized += ResetPlayColor;
-        }
-
-        static void ResetPlayColor()
-        {
-            OverlayManager overlayManager = s_overlayManagerRef();
-            if (overlayManager != null)
-            {
-                foreach (BaseOverlay baseOverlay in s_activeOverlaysRef(overlayManager))
-                {
-                    if (baseOverlay is TitleOverlay overlay)
-                    {
-                        s_buttonBackingRef(overlay)?.GetComponent<CanvasRenderer>()?.SetColor(Color.white);
-                    }
-                }
-            }
         }
     }
 }

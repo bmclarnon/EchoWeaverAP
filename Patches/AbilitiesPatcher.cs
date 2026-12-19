@@ -20,6 +20,77 @@ public class AbilitiesPatcher
 {
     private static readonly string InitialBonfireName = "Initial Bonfire";
 
+    private static void Start()
+    {
+        if (Plugin.Randomizer == null) return;
+
+        PlayerData.OnItemAdded += OnItemAdded;
+        GameManager.OnPlayerBeginningToDropIn += OnPlayerBeginningToDropIn;
+    }
+
+    private static void OnDestroy()
+    {
+        PlayerData.OnItemAdded -= OnItemAdded;
+        GameManager.OnPlayerBeginningToDropIn -= OnPlayerBeginningToDropIn;
+    }
+
+    /// <summary>
+    /// Unlocks abilities when the KeyItem is acquired.
+    /// </summary>
+    private static void OnItemAdded(KeyItem item, int newValue)
+    {
+        switch (item)
+        {
+            case KeyItem.GlaiveRecall:
+                GameManager.Glaive?.Locker?.UnlockGlaive(false);
+                GameManager.Player?.DropHoldable();
+                GameManager.Player?.GiveGlaiveToPlayer();
+                break;
+
+            case KeyItem.Reach:
+                GameManager.Instance?.AcquireAbility(Ability.WallJump);
+                break;
+
+            case KeyItem.DoubleJump:
+                GameManager.Instance?.AcquireAbility(Ability.DoubleJump);
+                break;
+
+            case KeyItem.InPlaceRecall:
+                GameManager.Instance?.AcquireAbility(Ability.Glide);
+                break;
+
+            case KeyItem.Grapple:
+                GameManager.Instance?.AcquireAbility(Ability.Grapple);
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Unlocks abilities after looping.
+    /// </summary>
+    private static void OnPlayerBeginningToDropIn()
+    {
+        if (PlayerData.HasItem(KeyItem.Reach))
+        {
+            GameManager.Instance?.AcquireAbility(Ability.WallJump);
+        }
+        if (PlayerData.HasItem(KeyItem.DoubleJump))
+        {
+            GameManager.Instance?.AcquireAbility(Ability.DoubleJump);
+        }
+        if (PlayerData.HasItem(KeyItem.InPlaceRecall))
+        {
+            GameManager.Instance?.AcquireAbility(Ability.Glide);
+        }
+        if (PlayerData.HasItem(KeyItem.Grapple))
+        {
+            GameManager.Instance?.AcquireAbility(Ability.Grapple);
+        }
+    }
+
     /// <summary>
     /// Prevents GiveKeyItemTrigger from giving KeyItems managed via collectables.
     /// </summary>
@@ -44,76 +115,6 @@ public class AbilitiesPatcher
             {
                 Plugin.Logger!.LogDebug($"Allowing GiveKeyItemTrigger to give {keyItem}");
                 return true;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Unlocks abilities based on acquired KeyItems.
-    /// </summary>
-    // Patching Awake ensures callbacks are registered after initialization is complete.
-    [HarmonyPatch(typeof(GameManager))]
-    [HarmonyPatch("Awake")]
-    public static class GameManager_Awake_Patch
-    {
-        static void Postfix()
-        {
-            if (Plugin.Randomizer == null) return;
-
-            PlayerData.OnItemAdded += OnItemAdded;
-            GameManager.OnPlayerBeginningToDropIn += OnPlayerBeginningToDropIn;
-        }
-
-        // Unlock abilities when the KeyItem is acquired.
-        private static void OnItemAdded(KeyItem item, int newValue)
-        {
-            switch (item)
-            {
-                case KeyItem.GlaiveRecall:
-                    GameManager.Glaive?.Locker?.UnlockGlaive(false);
-                    GameManager.Player?.DropHoldable();
-                    GameManager.Player?.GiveGlaiveToPlayer();
-                    break;
-
-                case KeyItem.Reach:
-                    GameManager.Instance?.AcquireAbility(Ability.WallJump);
-                    break;
-
-                case KeyItem.DoubleJump:
-                    GameManager.Instance?.AcquireAbility(Ability.DoubleJump);
-                    break;
-
-                case KeyItem.InPlaceRecall:
-                    GameManager.Instance?.AcquireAbility(Ability.Glide);
-                    break;
-
-                case KeyItem.Grapple:
-                    GameManager.Instance?.AcquireAbility(Ability.Grapple);
-                    break;
-
-                default:
-                    break;
-            }
-        }
-
-        // Unlock abilities after looping.
-        private static void OnPlayerBeginningToDropIn()
-        {
-            if (PlayerData.HasItem(KeyItem.Reach))
-            {
-                GameManager.Instance?.AcquireAbility(Ability.WallJump);
-            }
-            if (PlayerData.HasItem(KeyItem.DoubleJump))
-            {
-                GameManager.Instance?.AcquireAbility(Ability.DoubleJump);
-            }
-            if (PlayerData.HasItem(KeyItem.InPlaceRecall))
-            {
-                GameManager.Instance?.AcquireAbility(Ability.Glide);
-            }
-            if (PlayerData.HasItem(KeyItem.Grapple))
-            {
-                GameManager.Instance?.AcquireAbility(Ability.Grapple);
             }
         }
     }

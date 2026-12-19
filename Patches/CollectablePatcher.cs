@@ -23,6 +23,36 @@ public class CollectablePatcher
         public string? Description { get; set; }
     }
 
+    private static void Start()
+    {
+        Plugin.Randomizer?.OnLocationCheckedRemotely += OnLocationCheckedRemotely;
+        Plugin.Randomizer?.OnInitialized += ShakeAbsorbable_Start_Patch.OnRandomizerInitialized;
+    }
+
+    private static void OnDestroy()
+    {
+        Plugin.Randomizer?.OnLocationCheckedRemotely -= OnLocationCheckedRemotely;
+        Plugin.Randomizer?.OnInitialized -= ShakeAbsorbable_Start_Patch.OnRandomizerInitialized;
+    }
+
+    /// <summary>
+    /// Updates local tracking to indicate the location was checked.
+    /// </summary>
+    private static void OnLocationCheckedRemotely(long locationId)
+    {
+        // Remote location checks are tricky: they could be because a player completed their
+        // game, releasing their items in other worlds. Or it could be because the location
+        // was checked via /send_location or same-slot co-op and we're about to receive the
+        // item. If we mark the location as collected in the second case, the item will be
+        // ignored when it's received later. We address this by only marking the location as
+        // completed if it it doesn't belong to this world.
+        if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
+            itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
+        {
+            SetLocationCheckedRemotely(saveId);
+        }
+    }
+
     /// <summary>
     /// Replaces collectable sprite and pickup reward.
     /// </summary>
@@ -179,37 +209,6 @@ public class CollectablePatcher
                 s_locationIdsBySaveId.TryGetValue(saveId, out long locationId))
             {
                 Plugin.Randomizer.MarkLocationChecked(locationId);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Updates the local game for remotely checked locations.
-    /// </summary>
-    // Patching Awake ensures callbacks are registered after initialization is complete.
-    [HarmonyPatch(typeof(GameManager))]
-    [HarmonyPatch("Awake")]
-    public static class GameManager_Awake_Patch
-    {
-        static void Postfix()
-        {
-            Plugin.Randomizer?.OnLocationCheckedRemotely += OnLocationCheckedRemotely;
-            Plugin.Randomizer?.OnInitialized += ShakeAbsorbable_Start_Patch.OnRandomizerInitialized;
-        }
-
-        // Updates local tracking to indicate the location was checked.
-        private static void OnLocationCheckedRemotely(long locationId)
-        {
-            // Remote location checks are tricky: they could be because a player completed their
-            // game, releasing their items in other worlds. Or it could be because the location
-            // was checked via /send_location or same-slot co-op and we're about to receive the
-            // item. If we mark the location as collected in the second case, the item will be
-            // ignored when it's received later. We address this by only marking the location as
-            // completed if it it doesn't belong to this world.
-            if (Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out var description) == true &&
-                itemId == -1 && s_locationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
-            {
-                SetLocationCheckedRemotely(saveId);
             }
         }
     }
