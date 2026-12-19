@@ -52,7 +52,23 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
     /// The game's goal.
     /// </summary>
     [JsonIgnore]
-    public Goal Goal { get { return GetSetting("goal", Goal.BreakTheCycle); } }
+    public Goal Goal { get { return (Goal)GetSetting("goal", (int)Goal.BreakTheCycle); } }
+
+    [JsonIgnore]
+    private int? _seedHuntGoal;
+
+    /// <summary>
+    /// The number of seeds that must be found to complete the SeedHunt goal, or 0 if disabled.
+    /// </summary>
+    [JsonIgnore]
+    public int SeedHuntGoal
+    {
+        get
+        {
+            _seedHuntGoal ??= GetSetting("seedHuntGoal", 0);
+            return _seedHuntGoal.Value;
+        }
+    }
 
     [JsonIgnore]
     private Dictionary<KeypadInstance, (List<int>[], (Digit, D8Symmetry)[])>? _keypads;

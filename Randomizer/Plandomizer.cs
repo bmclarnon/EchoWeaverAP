@@ -17,6 +17,7 @@ public class Plandomizer : IRandomizer
     public event Action? OnInitialized { add { } remove { } }
     public event Action<long>? OnLocationCheckedRemotely { add { } remove { } }
     public event Action? OnDeathLinkReceived { add { } remove { } }
+    public int SeedHuntGoal => _gameData?.Goal == Goal.SeedHunt ? _gameData?.SeedHuntGoal ?? 0 : 0;
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
     public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
 
