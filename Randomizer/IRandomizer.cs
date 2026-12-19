@@ -42,6 +42,16 @@ public interface IRandomizer
     int SeedHuntGoal { get; }
 
     /// <summary>
+    /// The number of locations checked by the player so far.
+    /// </summary>
+    int CheckedLocations { get; }
+
+    /// <summary>
+    /// The total number of randomized locations.
+    /// </summary>
+    int TotalLocations { get; }
+
+    /// <summary>
     /// A multiplier for damage received by the player.
     /// </summary>
     float DamageMultiplier { get; }
