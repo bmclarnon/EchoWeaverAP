@@ -31,6 +31,7 @@ public class ArchipelagoRandomizer : IRandomizer
     public int TotalLocations => _gameData?.ScoutedLocations.Count ?? 0;
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
     public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
+    public WarpPipe[] WarpPipes => _gameData?.WarpPipes ?? [];
 
     public bool Connected { get { return _session?.Socket.Connected == true; } }
     public bool EnableDeathLink
@@ -338,6 +339,20 @@ public class ArchipelagoRandomizer : IRandomizer
             code = [];
             return false;
         }
+    }
+
+    public bool TryGetWarpDestination(WarpBook book, out WarpDestination dest)
+    {
+        foreach ((WarpBook b, WarpDestination d) in _gameData?.WarpBooks ?? [])
+        {
+            if (b == book)
+            {
+                dest = d;
+                return true;
+            }
+        }
+        dest = default;
+        return false;
     }
 
     public void SetGoalAchieved(Goal goal)

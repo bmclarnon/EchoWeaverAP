@@ -24,6 +24,7 @@ public class Plandomizer : IRandomizer
     public int TotalLocations => _gameData?.ScoutedLocations.Count ?? 0;
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
     public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
+    public WarpPipe[] WarpPipes => _gameData?.WarpPipes ?? [];
 
     public string Seed { get; private set; } = string.Empty;
     private readonly GameData? _gameData;
@@ -125,6 +126,20 @@ public class Plandomizer : IRandomizer
         }
 
         code = [];
+        return false;
+    }
+
+    public bool TryGetWarpDestination(WarpBook book, out WarpDestination dest)
+    {
+        foreach ((WarpBook b, WarpDestination d) in _gameData?.WarpBooks ?? [])
+        {
+            if (b == book)
+            {
+                dest = d;
+                return true;
+            }
+        }
+        dest = default;
         return false;
     }
 
