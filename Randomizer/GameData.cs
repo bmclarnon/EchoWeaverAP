@@ -130,6 +130,44 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
     }
 
     [JsonIgnore]
+    private (WarpBook, WarpDestination)[]? _warpBooks;
+
+    /// <summary>
+    /// Randomized destinations for warp books.
+    /// </summary>
+    [JsonIgnore]
+    public (WarpBook book, WarpDestination dest)[] WarpBooks
+    {
+        get
+        {
+            if (_warpBooks == null && GetSetting<object>("warpBooks", null) is JToken t)
+            {
+                _warpBooks = t.ToObject<(WarpBook, WarpDestination)[]>();
+            }
+            return _warpBooks ?? [];
+        }
+    }
+
+    [JsonIgnore]
+    private WarpPipe[]? _warpPipes;
+
+    /// <summary>
+    /// Randomized pairings of glaive pipe openings.
+    /// </summary>
+    [JsonIgnore]
+    public WarpPipe[] WarpPipes
+    {
+        get
+        {
+            if (_warpPipes == null && GetSetting<object>("glaivePipes", null) is JToken t)
+            {
+                _warpPipes = t.ToObject<WarpPipe[]>();
+            }
+            return _warpPipes ?? [];
+        }
+    }
+
+    [JsonIgnore]
     private float? _damageMultiplier;
 
     /// <summary>

@@ -62,6 +62,11 @@ public interface IRandomizer
     int[] PumphouseCode { get; }
 
     /// <summary>
+    /// The randomized pairings of glaive pipe openings (successive pairs), or empty if not shuffled.
+    /// </summary>
+    WarpPipe[] WarpPipes { get; }
+
+    /// <summary>
     /// Records that a location has been checked.
     /// </summary>
     void MarkLocationChecked(long locationId);
@@ -85,6 +90,11 @@ public interface IRandomizer
     /// Populates the randomized frequency code for Tetsa's lab. index should be 0 (101), 1 (102), or 2 (103).
     /// </summary>
     bool TryGetFrequencyCode(int index, out int[] code);
+
+    /// <summary>
+    /// Populates the randomized destination for a WarpBook.
+    /// </summary>
+    bool TryGetWarpDestination(WarpBook book, out WarpDestination dest);
 
     /// <summary>
     /// Marks a goal as complete.
