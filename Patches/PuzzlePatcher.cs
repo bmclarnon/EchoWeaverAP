@@ -3,8 +3,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection.Emit;
+using System.Text;
 using EchoWeaverAP.Randomizer;
 using geode;
 using HarmonyLib;
@@ -261,6 +263,82 @@ public class PuzzlePatcher
     }
 
     /// <summary>
+    /// Updates the Pumphouse pipe puzzle solution with a code from the Randomizer.
+    /// </summary>
+    [HarmonyPatch(typeof(DesignValues.PipeSolutions))]
+    [HarmonyPatch(nameof(DesignValues.PipeSolutions.IsMatch))]
+    public static class PipeSolutions_IsMatch_Patch
+    {
+        static bool Prefix(List<int> _input, out ReadOnlyCollection<int>? _solution, out bool __result, bool __runOriginal)
+        {
+            _solution = null;
+            __result = false;
+            int[]? code = Plugin.Randomizer?.PumphouseCode;
+            if (code == null || code.Length == 0 || !__runOriginal) return true;
+
+            if (code.SequenceEqual(_input))
+            {
+                _solution = DesignValues.PipeSolutions.TownPower;
+                __result = true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Updates the number of X's visible with Twin Sight to match the randomized Pumphouse code.
+    /// </summary>
+    [HarmonyPatch(typeof(PumphouseChunkManager))]
+    [HarmonyPatch("Start")]
+    public static class PumphouseChunkManager_Start_Patch
+    {
+        private static readonly Vector2[][] s_newTags = [
+            [new Vector2(-0.74f, 2.04f), new Vector2(0.3f, 1.04f)],
+            [new Vector2(1.75f, 0.47f), new Vector2(-0.36f, -2.43f)],
+            [new Vector2(1.35f, 1.80f)],
+            [],
+        ];
+
+        static void Postfix(PumphouseChunkManager __instance)
+        {
+            int[]? code = Plugin.Randomizer?.PumphouseCode;
+            if (code?.Length != 4) return;
+
+            GameObject? prefab = null;
+            UpdateTags(__instance.transform.Find("True Sight/1"), (code[0] + 180) / 90 % 4, s_newTags[0], ref prefab);
+            UpdateTags(__instance.transform.Find("True Sight/2"), (code[1] + 360) / 90 % 4, s_newTags[1], ref prefab);
+            UpdateTags(__instance.transform.Find("True Sight/3"), (code[2] + 360) / 90 % 4, s_newTags[2], ref prefab);
+            UpdateTags(__instance.transform.Find("True Sight/4"), (code[3] + 270) / 90 % 4, s_newTags[3], ref prefab);
+        }
+
+        private static void UpdateTags(Transform root, int count, Vector2[] newTags, ref GameObject? prefab)
+        {
+            if (root == null)
+            {
+                Plugin.Logger!.LogError("Failed to update Pumphouse Twin Sight markings");
+                return;
+            }
+            foreach (Transform t in root)
+            {
+                if (count > 0)
+                {
+                    --count;
+                    prefab ??= t.gameObject;
+                }
+                else
+                {
+                    t.gameObject.SetActive(false);
+                }
+            }
+            while (count > 0)
+            {
+                --count;
+                UnityEngine.Object.Instantiate(prefab!, root).transform.localPosition = newTags[count];
+            }
+        }
+    }
+
+    /// <summary>
     /// Updates codes in game copy obtained via GetDisplayCopy.
     /// </summary>
     [HarmonyPatch(typeof(GameCopy))]
@@ -308,6 +386,98 @@ public class PuzzlePatcher
             {
                 copy = copy.Replace("9.917", $"{code[0]}.{string.Join("", code[1..])}");
             }
+            else if (id == "PUMPHOUSECLUE1_BODY" || id == "LEAD_PUMPHOUSEROTATION1" ||
+                id == "PUMPHOUSECLUE2_BODY" || id == "LEAD_PUMPHOUSEROTATION2" ||
+                id == "PUMPHOUSECLUE3_BODY" || id == "LEAD_PUMPHOUSEROTATION3" ||
+                id == "PUMPHOUSECLUE4_BODY" || id == "LEAD_PUMPHOUSEROTATION4" ||
+                id == "LEAD_PUMPHOUSEDONE")
+            {
+                int[] pumphouseCode = Plugin.Randomizer!.PumphouseCode;
+                if (pumphouseCode.Length == 4)
+                {
+                    copy = GameCopy.GetDisplayCopyEnglish(id);
+                    switch (id)
+                    {
+                        case "PUMPHOUSECLUE1_BODY":
+                            if (pumphouseCode[0] == 0 || pumphouseCode[0] == 180) copy = copy.Replace("second", "first");
+                            if (pumphouseCode[0] == 0 || pumphouseCode[0] == 90) copy = copy.Replace("look the same", "have one pipe");
+                            break;
+                        case "LEAD_PUMPHOUSEROTATION1":
+                            if (pumphouseCode[0] == 0 || pumphouseCode[0] == 180) copy = copy.Replace("second", "first");
+                            if (pumphouseCode[0] == 0 || pumphouseCode[0] == 90) copy = copy.Replace("identical layouts", "layouts with one pipe");
+                            break;
+                        case "PUMPHOUSECLUE2_BODY":
+                            copy = copy.Replace("with the <crit>bottom pipe of intake 1", pumphouseCode[1] switch
+                            {
+                                -90 => "<crit>right and down",
+                                0 => "<crit>up and right",
+                                90 => "<crit>up and left",
+                                _ => "<crit>down and left",
+                            });
+                            break;
+                        case "LEAD_PUMPHOUSEROTATION2":
+                            copy = copy.Replace("with the bottom pipe of \"Intake 1\"", pumphouseCode[1] switch
+                            {
+                                -90 => "right and down",
+                                0 => "up and right",
+                                90 => "up and left",
+                                _ => "down and left",
+                            });
+                            break;
+                        case "PUMPHOUSECLUE3_BODY":
+                        case "LEAD_PUMPHOUSEROTATION3":
+                            if (pumphouseCode[2] == -90) copy = copy.Replace("twice", "three times");
+                            else if (pumphouseCode[2] == 0) copy = copy.Replace("rotated twice from", "left in");
+                            else if (pumphouseCode[2] == 90) copy = copy.Replace("twice", "once");
+                            break;
+                        case "PUMPHOUSECLUE4_BODY":
+                            if (pumphouseCode[3] == -90 || pumphouseCode[3] == 90)
+                            {
+                                copy = new StringBuilder(copy)
+                                    .Replace("floor-to-ceiling", "wall-to-wall")
+                                    .Replace("Left", pumphouseCode[3] == -90 ? "Upper" : "Lower")
+                                    .Replace("up and down", "left and right")
+                                    .Replace("ceiling, hooks to the floor", "walls")
+                                    .ToString();
+                            }
+                            else if (pumphouseCode[3] == 180)
+                            {
+                                copy = copy.Replace("Left", "Right");
+                            }
+                            break;
+                        case "LEAD_PUMPHOUSEROTATION4":
+                            if (pumphouseCode[3] == -90 || pumphouseCode[3] == 90)
+                            {
+                                copy = copy.Replace("up and down, floor to ceiling", "left and right, wall to wall");
+                            }
+                            break;
+                        case "LEAD_PUMPHOUSEDONE":
+                            copy = new StringBuilder(copy, 0, copy.LastIndexOf(':') + 2, copy.Length + 5)
+                                .Append("First switch gets hit ")
+                                .Append(GetMultiplicativeAdverb((pumphouseCode[0] + 180) / 90 % 4))
+                                .Append(", second hit ")
+                                .Append(GetMultiplicativeAdverb((pumphouseCode[1] + 360) / 90 % 4))
+                                .Append(", third ")
+                                .Append(GetMultiplicativeAdverb((pumphouseCode[2] + 360) / 90 % 4))
+                                .Append(", fourth ")
+                                .Append(GetMultiplicativeAdverb((pumphouseCode[3] + 270) / 90 % 4))
+                                .Append(".")
+                                .ToString();
+                            break;
+                    }
+                }
+            }
+        }
+
+        private static string GetMultiplicativeAdverb(int count)
+        {
+            return count switch
+            {
+                0 => "never",
+                1 => "once",
+                2 => "twice",
+                _ => "thrice",
+            };
         }
     }
 

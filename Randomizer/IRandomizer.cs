@@ -42,6 +42,11 @@ public interface IRandomizer
     float DamageMultiplier { get; }
 
     /// <summary>
+    /// The randomized code for the Pumphouse, or empty if not randomized.
+    /// </summary>
+    int[] PumphouseCode { get; }
+
+    /// <summary>
     /// Records that a location has been checked.
     /// </summary>
     void MarkLocationChecked(long locationId);
