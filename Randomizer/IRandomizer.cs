@@ -37,6 +37,11 @@ public interface IRandomizer
     event Action? OnDeathLinkReceived;
 
     /// <summary>
+    /// A multiplier for damage received by the player.
+    /// </summary>
+    float DamageMultiplier { get; }
+
+    /// <summary>
     /// Records that a location has been checked.
     /// </summary>
     void MarkLocationChecked(long locationId);

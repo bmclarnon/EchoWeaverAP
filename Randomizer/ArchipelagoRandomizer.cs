@@ -26,6 +26,7 @@ public class ArchipelagoRandomizer : IRandomizer
     public event Action? OnInitialized;
     public event Action<long>? OnLocationCheckedRemotely;
     public event Action? OnDeathLinkReceived;
+    public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
 
     public bool Connected { get { return _session?.Socket.Connected == true; } }
     public bool EnableDeathLink
