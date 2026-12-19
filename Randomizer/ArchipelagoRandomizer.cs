@@ -27,6 +27,8 @@ public class ArchipelagoRandomizer : IRandomizer
     public event Action<long>? OnLocationCheckedRemotely;
     public event Action? OnDeathLinkReceived;
     public int SeedHuntGoal => _gameData?.Goal == Goal.SeedHunt ? _gameData?.SeedHuntGoal ?? 0 : 0;
+    public int CheckedLocations => _gameData?.LocallyCheckedLocations.Union(_gameData.RemotelyCheckedLocations).Count(_gameData.ScoutedLocations.ContainsKey) ?? 0;
+    public int TotalLocations => _gameData?.ScoutedLocations.Count ?? 0;
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
     public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
 

@@ -13,11 +13,15 @@ namespace EchoWeaverAP.Randomizer;
 
 public class Plandomizer : IRandomizer
 {
+    private const string CheckedLocationsKey = $"{MyPluginInfo.PLUGIN_NAME}/Stats/CheckedLocations";
+
     public bool Initialized => _gameData != null && _starterItems != null;
     public event Action? OnInitialized { add { } remove { } }
     public event Action<long>? OnLocationCheckedRemotely { add { } remove { } }
     public event Action? OnDeathLinkReceived { add { } remove { } }
     public int SeedHuntGoal => _gameData?.Goal == Goal.SeedHunt ? _gameData?.SeedHuntGoal ?? 0 : 0;
+    public int CheckedLocations => PlayerData.Instance?.VariableSaveData.GetInt(CheckedLocationsKey, 0) ?? 0;
+    public int TotalLocations => _gameData?.ScoutedLocations.Count ?? 0;
     public float DamageMultiplier => _gameData?.DamageMultiplier ?? 1f;
     public int[] PumphouseCode => _gameData?.PumphouseCode ?? [];
 
@@ -56,7 +60,14 @@ public class Plandomizer : IRandomizer
         }
     }
 
-    public void MarkLocationChecked(long locationId) { }
+    public void MarkLocationChecked(long locationId)
+    {
+        if (_gameData?.ScoutedLocations.ContainsKey(locationId) == true)
+        {
+            PlayerData.Instance?.VariableSaveData.SetInt(
+                CheckedLocationsKey, PlayerData.Instance.VariableSaveData.GetInt(CheckedLocationsKey, 0) + 1);
+        }
+    }
 
     public bool TryReceiveItem(ref int token, out long itemId, out long? locationId)
     {
