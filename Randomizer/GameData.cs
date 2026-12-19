@@ -94,16 +94,35 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
         }
     }
 
+    [JsonIgnore]
+    private float? _damageMultiplier;
+
+    /// <summary>
+    /// A multiplier for damage received by the player.
+    /// </summary>
+    [JsonIgnore]
+    public float DamageMultiplier
+    {
+        get
+        {
+            _damageMultiplier ??= GetSetting("damageMultiplier", 1f);
+            return _damageMultiplier.Value;
+        }
+    }
+
     private T? GetSetting<T>(string key, T? dflt)
     {
-        try
+        object? value = SlotData.Get(key);
+        if (value is T t) return t;
+        if (value is IConvertible)
         {
-            return (T?)SlotData.Get(key);
+            try
+            {
+                return (T)Convert.ChangeType(value, typeof(T));
+            }
+            catch (Exception) { }
         }
-        catch (Exception)
-        {
-            return dflt;
-        }
+        return dflt;
     }
 
     private class TupleConverter : JsonConverter
