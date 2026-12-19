@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -440,7 +441,47 @@ public class CollectablePatcher
     }
 
     /// <summary>
-    /// Fixes spawning of the reward for mending the Prototype Node.
+    /// Attaches the save key for spawned collectables as a SaveID for use by ShakeAbsorbable.Start. (post 1.1)
+    /// </summary>
+    [HarmonyPatch(typeof(EchoWeaverAssetManager))]
+    [HarmonyPatch(nameof(EchoWeaverAssetManager.SpawnCollectable))]
+    public static class EchoWeaverAssetManager_SpawnCollectable_Patch
+    {
+        private static readonly AccessTools.FieldRef<SaveID, string> s_fullIDRef =
+            AccessTools.FieldRefAccess<SaveID, string>("fullID");
+
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codeMatcher = new CodeMatcher(instructions);
+            codeMatcher.MatchForward(false,
+                new CodeMatch(i => i.IsLdloc()),
+                new CodeMatch(OpCodes.Ldfld),
+                new CodeMatch(OpCodes.Ldarg_3),
+                new CodeMatch(OpCodes.Callvirt, AccessTools.PropertySetter(typeof(Collectable), nameof(Collectable.SaveKeyOnCollected))))
+                .ThrowIfInvalid("Failed to find Collectable.SaveKeyOnCollected = ...")
+                .Advance(2)
+                .InsertAndAdvance(new CodeInstruction(OpCodes.Dup))
+                .Advance(2)
+                .InsertAndAdvance(CodeInstruction.Call(typeof(EchoWeaverAssetManager_SpawnCollectable_Patch), nameof(OnSpawnCollectable)));
+            return codeMatcher.Instructions();
+        }
+
+        private static void OnSpawnCollectable(Collectable c)
+        {
+            if (Plugin.Randomizer != null && !string.IsNullOrEmpty(c.SaveKeyOnCollected))
+            {
+                s_fullIDRef(c.gameObject.AddComponent<SaveID>()) = c.SaveKeyOnCollected;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fixes spawning of the reward for mending the Prototype Node. (pre 1.1)
     /// </summary>
     // Since it's a bugfix, this patch is applied even if randomization is disabled.
     [HarmonyPatch(typeof(EchoRift))]
@@ -455,6 +496,11 @@ public class CollectablePatcher
         private const string SaveId = "gotRewardForMendingPrototypeNodeRift";
 
         private static GameObject? s_collectable;
+
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+        }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -495,8 +541,9 @@ public class CollectablePatcher
                 {
                     if (gameObject.TryGetComponent(out Collectable c) && c.Type == keyItem)
                     {
-                        s_collectable = Object.Instantiate(gameObject, position + Vector3.up * 1.5f, Quaternion.identity);
+                        s_collectable = UnityEngine.Object.Instantiate(gameObject, position + Vector3.up * 1.5f, Quaternion.identity);
                         s_fullIDRef(s_collectable.AddComponent<SaveID>()) = SaveId;
+                        s_collectable.AddComponent<SimpleSaveable>().SaveAcrossLoops = true;
                     }
                 }
             }
@@ -504,7 +551,7 @@ public class CollectablePatcher
     }
 
     /// <summary>
-    /// Fixes spawning of the reward for Nova's alt quest conclusion.
+    /// Fixes spawning of the reward for Nova's alt quest conclusion. (pre 1.1)
     /// </summary>
     // Since it's a bugfix, this patch is applied even if randomization is disabled.
     [HarmonyPatch(typeof(GameManager))]
@@ -519,6 +566,11 @@ public class CollectablePatcher
         private const string SaveId = "receivedNovaLakeReward";
 
         private static GameObject? s_collectable;
+
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+        }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -551,8 +603,9 @@ public class CollectablePatcher
                 {
                     if (gameObject.TryGetComponent(out Collectable c) && c.Type == keyItem)
                     {
-                        s_collectable = Object.Instantiate(gameObject, position, Quaternion.identity);
+                        s_collectable = UnityEngine.Object.Instantiate(gameObject, position, Quaternion.identity);
                         s_fullIDRef(s_collectable.AddComponent<SaveID>()) = SaveId;
+                        s_collectable.AddComponent<SimpleSaveable>().SaveAcrossLoops = true;
                     }
                 }
             }
@@ -567,7 +620,6 @@ public class CollectablePatcher
     {
         static MethodBase TargetMethod()
         {
-
             return AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(TimeTrialPlinth), "waitForPlinthSlam"));
         }
 
@@ -691,7 +743,8 @@ public class CollectablePatcher
         {0x101, "/Central Island/Pickups/Calcified Enth Collectable/1fa89c87"},
         {0x102, "/Lake Tower - West/Pickups/Time Trial Plinth/3807ee46"},
         {0x103, "/Above Center Island/Pickups/Calcified Enth Collectable/a1438f01"},
-        {0x104, "receivedNovaLakeReward"},
+        {0x104, (Version.TryParse(Application.version, out Version v) && v < new Version(1, 1))
+            ? "receivedNovaLakeReward" : "pickedUpNovaLakeRewardEnth"},
         {0x105, "/Crumble Blocks Intro/Pickups/Calcified Enth Collectable/3a945459"},
         {0x106, "/Lake Tower - Central Interior/Pickups/Time Trial Plinth/d3c03d06"},
         {0x107, "/East Shore/Pickups/Calcified Enth Collectable/199e3a07"},
@@ -737,7 +790,9 @@ public class CollectablePatcher
         {0x12f, "/Tree Hopping Lower Area 3/Pickups/Time Trial Plinth/af2899b6"},
         {0x130, "/Tree Hopping Lower Area 3/Pickups/Calcified Enth Collectable/aecfbb27"},
         {0x131, "/Sky Tippy Top/Pickups/Time Trial Plinth/5b84bdbc"},
-        {0x132, "gotRewardForMendingPrototypeNodeRift"},
+        {0x132, (Version.TryParse(Application.version, out v) && v < new Version(1, 1))
+            ? "gotRewardForMendingPrototypeNodeRift" : "pickedUpPrototypeNodeRiftEnth"},
+        {0x133, "/Very Bottom - Deck 7/Pickups/Calcified Enth Collectable/a63b882b"},
         
         // Remnant of a Weaver locations
         {0x200, "/Reservoir (Grapple Tutorial)/Pickups/Health Upgrade Collectable/dacefffc"},

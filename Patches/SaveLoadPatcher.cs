@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using geode;
 using HarmonyLib;
+using UnityEngine;
 
 namespace EchoWeaverAP.Patches;
 
@@ -20,11 +22,34 @@ public class SaveLoadPatcher
     }
 
     /// <summary>
-    /// Replaces the filename when loading player data.
+    /// Modifies the filename used for player data (post 1.1).
+    /// </summary>
+    [HarmonyPatch(typeof(SaveLoadManager))]
+    [HarmonyPatch("playerDataFileForSlot")]
+    public static class SaveLoadManager_playerDataFileForSlot_Patch
+    {
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version version) && version >= new Version(1, 1);
+        }
+
+        static void Postfix(ref string __result)
+        {
+            __result = ConvertSaveFileName(__result);
+        }
+    }
+
+    /// <summary>
+    /// Replaces the filename when loading player data (pre 1.1)
     /// </summary>
     [HarmonyPatch]
     public static class SaveLoadManager_LoadPlayerData_Patch
     {
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+        }
+
         static MethodBase TargetMethod()
         {
             return AccessTools.Method(typeof(SaveLoadManager), nameof(SaveLoadManager.LoadPlayerData))
@@ -46,11 +71,16 @@ public class SaveLoadPatcher
     }
 
     /// <summary>
-    /// Replaces the filename when saving player data.
+    /// Replaces the filename when saving player data (pre 1.1).
     /// </summary>
     [HarmonyPatch]
     public static class SaveLoadManager_SavePlayerData_Patch
     {
+        static bool Prepare()
+        {
+            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+        }
+
         static MethodBase TargetMethod()
         {
             return AccessTools.Method(typeof(SaveLoadManager), nameof(SaveLoadManager.SavePlayerData))
