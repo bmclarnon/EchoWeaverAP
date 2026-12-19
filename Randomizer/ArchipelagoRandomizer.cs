@@ -44,6 +44,7 @@ public class ArchipelagoRandomizer : IRandomizer
         }
     }
 
+    private readonly string _savePath;
     private readonly Plugin? _plugin;
     private ArchipelagoSession? _session;
     private DeathLinkService? _deathLinkService;
@@ -57,12 +58,11 @@ public class ArchipelagoRandomizer : IRandomizer
     private bool _concurrentSaveRequested = false;
     private Coroutine? _reconnectCoroutine;
 
-    private string SavePath { get { return Path.Combine(Application.persistentDataPath, MyPluginInfo.PLUGIN_NAME, "archipelago.json"); } }
-
     private readonly LogOverlay? _logOverlay;
 
     public ArchipelagoRandomizer()
     {
+        _savePath = Path.Combine(Application.persistentDataPath, MyPluginInfo.PLUGIN_NAME, "archipelago.json");
         _plugin = UnityEngine.Object.FindAnyObjectByType<Plugin>();
         var enableLogOverlay = _plugin?.Config.Bind("Archipelago", "MessageOverlay", true, "Whether to display an overlay for Archipelago messages");
         if (enableLogOverlay?.Value == true)
@@ -75,12 +75,11 @@ public class ArchipelagoRandomizer : IRandomizer
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
             GameData? gameData = null;
-            string savePath = SavePath;
-            if (File.Exists(savePath))
+            if (File.Exists(_savePath))
             {
                 try
                 {
-                    gameData = JsonConvert.DeserializeObject<GameData>(File.ReadAllText(savePath));
+                    gameData = JsonConvert.DeserializeObject<GameData>(File.ReadAllText(_savePath));
                 }
                 catch (Exception e)
                 {
@@ -494,29 +493,28 @@ public class ArchipelagoRandomizer : IRandomizer
         string? json = _gameData != null ? JsonConvert.SerializeObject(_gameData) : null;
         ThreadingHelper.Instance.StartAsyncInvoke(() =>
         {
-            string savePath = SavePath;
             try
             {
                 if (json == null)
                 {
-                    if (File.Exists(savePath))
+                    if (File.Exists(_savePath))
                     {
-                        File.Delete(savePath);
+                        File.Delete(_savePath);
                     }
                 }
                 else
                 {
-                    string saveDir = Path.GetDirectoryName(savePath);
+                    string saveDir = Path.GetDirectoryName(_savePath);
                     string tempPath = Path.Combine(saveDir, Path.GetRandomFileName());
                     Directory.CreateDirectory(saveDir);
                     File.WriteAllText(tempPath, json);
-                    if (File.Exists(savePath))
+                    if (File.Exists(_savePath))
                     {
-                        File.Replace(tempPath, savePath, null);
+                        File.Replace(tempPath, _savePath, null);
                     }
                     else
                     {
-                        File.Move(tempPath, savePath);
+                        File.Move(tempPath, _savePath);
                     }
                 }
             }
