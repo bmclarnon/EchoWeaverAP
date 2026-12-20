@@ -771,18 +771,44 @@ public class CollectablePatcher
         {
             if (Plugin.Randomizer == null || !s_newLocations.TryGetValue(__instance.name.StripClone(), out var locations)) return;
 
+            if (Plugin.Randomizer.Initialized)
+            {
+                Initialize(locations, __instance, ___rollingAwake);
+            }
+            else
+            {
+                void onInitialized()
+                {
+                    Plugin.Randomizer?.OnInitialized -= onInitialized;
+                    // The ChunkManager is likely to have finished its rolling awake, so new collectables will be set active immediately.
+                    Initialize(locations, __instance, null);
+                }
+
+                Plugin.Randomizer.OnInitialized += onInitialized;
+            }
+        }
+
+        static void Initialize((long, Vector3)[] locations, ChunkManager chunkManager, List<GameObject>? rollingAwake)
+        {
             foreach (var (locationId, position) in locations)
             {
-                if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) &&
+                if (Plugin.Randomizer?.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) == true &&
                     LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
                 {
                     s_prefab ??= GetPrefab();
-                    GameObject obj = UnityEngine.Object.Instantiate(s_prefab, __instance.transform);
+                    GameObject obj = UnityEngine.Object.Instantiate(s_prefab, chunkManager.transform);
                     obj.SetActive(false);
                     obj.transform.position = position;
                     s_fullIDRef(obj.AddComponent<SaveID>()) = saveId;
                     obj.AddComponent<SimpleSaveable>().SaveAcrossLoops = true;
-                    ___rollingAwake.Add(obj);
+                    if (rollingAwake != null)
+                    {
+                        rollingAwake.Add(obj);
+                    }
+                    else
+                    {
+                        obj.SetActive(true);
+                    }
                 }
             }
         }
