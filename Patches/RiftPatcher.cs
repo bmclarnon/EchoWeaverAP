@@ -64,7 +64,8 @@ public class RiftPatcher
     {
         private const string MonitoringAndObservationRift = "/Monitoring & Observation/Readables/Echo Rift - Keycode/822531c5";
         private const string MonitoringAndObservationConsole = "console image - normal";
-        private const string VaultDoorConsole = "/Vault Entrance(Clone)/Widgets/Readable - Console (Closing Door)";
+        private const string VaultDoorConsole1_0 = "/Vault Entrance(Clone)/Widgets/Readable - Console (Closing Door)";
+        private const string VaultDoorConsole1_1 = "/Vault Entrance (Clone)/Widgets/Readable - Console (Closing Door)";
 
         private static readonly AccessTools.FieldRef<Readable, string> s_copyIdPrefixRef =
             AccessTools.FieldRefAccess<Readable, string>("copyIDPrefix");
@@ -83,7 +84,7 @@ public class RiftPatcher
             // If the object was already updated, short-circuit.
             if (originalConsole.transform.localScale == Vector3.zero) return;
 
-            var consoleToCopy = GameObject.Find(VaultDoorConsole);
+            var consoleToCopy = GameObject.Find(VaultDoorConsole1_1) ?? GameObject.Find(VaultDoorConsole1_0);
             // Monitoring & Observation is loaded when in the room(s) below the
             // start room, but there aren't any console objects loaded. Since
             // any path to Monitoring & Observation results in it being unloaded
