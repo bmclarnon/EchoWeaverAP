@@ -53,4 +53,33 @@ public class DamagePatcher
             return (int)Math.Clamp(damage * multiplier, 1, int.MaxValue);
         }
     }
+
+    /// <summary>
+    /// Disables damage boxes that only do damage when at full health (e.g. heal tutorial). These can be impossible to
+    /// avoid and are therefore problematic for high damage multipliers.
+    /// </summary>
+    [HarmonyPatch(typeof(DeffoDamageBox))]
+    [HarmonyPatch("onHit")]
+    public static class DeffoDamageBox_onHit_Patch
+    {
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codeMatcher = new CodeMatcher(instructions);
+            codeMatcher.MatchForward(true,
+                new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.Player))),
+                new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(PlayerController), nameof(PlayerController.Health))),
+                new CodeMatch(OpCodes.Ldsfld, AccessTools.Field(typeof(GameManager), nameof(GameManager.Player))),
+                new CodeMatch(OpCodes.Callvirt, AccessTools.PropertyGetter(typeof(PlayerController), nameof(PlayerController.MaxHealth))),
+                new CodeMatch(OpCodes.Bge))
+                .ThrowIfInvalid("Failed to find Player.Health < Player.MaxHealth")
+                .InsertAndAdvance(CodeInstruction.Call(typeof(DeffoDamageBox_onHit_Patch), nameof(ShouldDamage)))
+                .SetOpcodeAndAdvance(OpCodes.Brtrue);
+            return codeMatcher.Instructions();
+        }
+
+        private static bool ShouldDamage(int health, int maxHealth)
+        {
+            return Plugin.Randomizer is null && health >= maxHealth;
+        }
+    }
 }
