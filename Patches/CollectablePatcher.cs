@@ -759,16 +759,16 @@ public class CollectablePatcher
 
         private static readonly Dictionary<string, (long, Vector3)[]> s_newLocations = new()
         {
-            ["Starting Room(Clone)"] = [(0x600, new Vector3(20.63f, -179.35f, 0f))],
-            ["Tutorial - NW Slide+Jump(Clone)"] = [(0x601, new Vector3(-233.61f, -125.74f, 0f))],
-            ["Glaive Training 2 - Upper(Clone)"] = [(0x602, new Vector3(488.22f, -78.85f, 0f))],
+            ["Starting Room"] = [(0x600, new Vector3(20.63f, -179.35f, 0f))],
+            ["Tutorial - NW Slide+Jump"] = [(0x601, new Vector3(-233.61f, -125.74f, 0f))],
+            ["Glaive Training 2 - Upper"] = [(0x602, new Vector3(488.22f, -78.85f, 0f))],
         };
 
         private static GameObject? s_prefab;
 
         static void Prefix(ChunkManager __instance, List<GameObject> ___rollingAwake)
         {
-            if (Plugin.Randomizer == null || !s_newLocations.TryGetValue(__instance.name, out var locations)) return;
+            if (Plugin.Randomizer == null || !s_newLocations.TryGetValue(__instance.name.StripClone(), out var locations)) return;
 
             foreach (var (locationId, position) in locations)
             {

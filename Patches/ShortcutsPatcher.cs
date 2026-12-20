@@ -127,33 +127,33 @@ public class ShortcutPatcher
         {
             Transform t;
             for (t = w.transform; t.parent != null; t = t.parent) ;
-            switch (t.name)
+            switch (t.name.StripClone())
             {
-                case "Starting Room(Clone)":
+                case "Starting Room":
                     warpBook = WarpBook.Start;
                     return true;
-                case "Start West - Glaive Access(Clone)":
+                case "Start West - Glaive Access":
                     warpBook = WarpBook.SpillwaysAccess;
                     return true;
-                case "Main Floor (Deck 2)(Clone)":
+                case "Main Floor (Deck 2)":
                     warpBook = WarpBook.CathedralBack;
                     return true;
-                case "Prison Block - Cell 1(Clone)":
+                case "Prison Block - Cell 1":
                     warpBook = WarpBook.PrisonCell1;
                     return true;
-                case "Beacon Branch 1 Part2(Clone)":
+                case "Beacon Branch 1 Part2":
                     warpBook = WarpBook.Windmill101;
                     return true;
-                case "Sky Debris Field(Clone)":
+                case "Sky Debris Field":
                     warpBook = WarpBook.Windmill102;
                     return true;
-                case "Tree Hopping Lower Area 3(Clone)":
+                case "Tree Hopping Lower Area 3":
                     warpBook = WarpBook.Windmill103;
                     return true;
-                case "Sky Tippy Top(Clone)":
+                case "Sky Tippy Top":
                     warpBook = WarpBook.InitiationSite;
                     return true;
-                case "Marrow Access(Clone)":
+                case "Marrow Access":
                     warpBook = WarpBook.ForgottenAnnex;
                     return true;
                 default:
