@@ -288,8 +288,14 @@ public class MapPatcher
                 }
                 else if (active)
                 {
-                    KeyItem[] randomizedLocations = [.. keyItems.Where(ki => Plugin.Randomizer.TryPeekLocation(ZaramondusPatcher.GetLocationId(ki), out var itemId, out var importance, out var name, out var desc))];
-                    if (randomizedLocations.Length == 0 || randomizedLocations.All(ki => PlayerData.Instance?.VariableSaveData.HasKey(ZaramondusPatcher.GetSaveId(ki)) == true))
+                    KeyItem[] randomizedLocations = [.. keyItems.Where(
+                        ki => ZaramondusPatcher.LocationIdsByMap.TryGetValue(ki, out long locationId) &&
+                            Plugin.Randomizer.TryPeekLocation(locationId, out var itemId, out var importance, out var name, out var desc)
+                    )];
+                    if (randomizedLocations.Length == 0 || randomizedLocations.All(
+                            ki => ZaramondusPatcher.LocationIdsByMap.TryGetValue(ki, out long locationId) &&
+                                CollectablePatcher.LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId) &&
+                                PlayerData.Instance?.VariableSaveData.HasKey(saveId) == true))
                     {
                         mapMarker.color = defaultColor;
                     }

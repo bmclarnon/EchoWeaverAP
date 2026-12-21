@@ -13,6 +13,23 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class ZaramondusPatcher
 {
+    internal static readonly Dictionary<KeyItem, long> LocationIdsByMap = new() {
+        {KeyItem.MapOfTunnels, 0x500},
+        {KeyItem.SecretsMapOfTunnels, 0x501},
+        {KeyItem.MapOfSurface, 0x502},
+        {KeyItem.SecretsMapOfSurface, 0x503},
+        {KeyItem.MapOfLake, 0x504},
+        {KeyItem.SecretsMapOfLake, 0x505},
+        {KeyItem.MapOfUpperChurch, 0x506},
+        {KeyItem.SecretsMapOfUpperChurch, 0x507},
+        {KeyItem.MapOfLowerChurch, 0x508},
+        {KeyItem.SecretsMapOfLowerChurch, 0x509},
+        {KeyItem.MapOfSky, 0x50a},
+        {KeyItem.SecretsMapOfSky, 0x50b},
+        {KeyItem.MapOfSpillways, 0x50c},
+        {KeyItem.SecretsMapOfSpillways, 0x50d},
+    };
+
     /// <summary>
     /// Disables introductory conversation with Zaramondus.
     /// </summary>
@@ -144,8 +161,7 @@ public class ZaramondusPatcher
             if (id == "ZARAMONDUS_MAP_2" || id == "ZARAMONDUS_MAP_3")
             {
                 bool secrets = id[^1] == '3';
-                long locationId = GetLocationId(secrets ? GameManager.GetSecretsMapForCurrentLocation() : GameManager.GetMapForCurrentLocation());
-                if (locationId > 0 &&
+                if (LocationIdsByMap.TryGetValue(secrets ? GameManager.GetSecretsMapForCurrentLocation() : GameManager.GetMapForCurrentLocation(), out long locationId) &&
                     Plugin.Randomizer!.TryPeekLocation(locationId, out long itemId, out var importance, out string? name, out var desc) &&
                     CollectablePatcher.KeyItemsByItemId.TryGetValue(itemId, out KeyItem keyItem))
                 {
@@ -176,50 +192,29 @@ public class ZaramondusPatcher
         }
     }
 
-    internal static long GetLocationId(KeyItem keyItem)
-    {
-        return keyItem switch
-        {
-            KeyItem.MapOfTunnels => 0x500,
-            KeyItem.SecretsMapOfTunnels => 0x501,
-            KeyItem.MapOfSurface => 0x502,
-            KeyItem.SecretsMapOfSurface => 0x503,
-            KeyItem.MapOfLake => 0x504,
-            KeyItem.SecretsMapOfLake => 0x505,
-            KeyItem.MapOfUpperChurch => 0x506,
-            KeyItem.SecretsMapOfUpperChurch => 0x507,
-            KeyItem.MapOfLowerChurch => 0x508,
-            KeyItem.SecretsMapOfLowerChurch => 0x509,
-            KeyItem.MapOfSky => 0x50a,
-            KeyItem.SecretsMapOfSky => 0x50b,
-            KeyItem.MapOfSpillways => 0x50c,
-            KeyItem.SecretsMapOfSpillways => 0x50d,
-            _ => 0,
-        };
-    }
-
-    internal static string GetSaveId(KeyItem keyItem)
-    {
-        return $"/{MyPluginInfo.PLUGIN_NAME}/Items/{keyItem}";
-    }
-
     private static bool HasItem(KeyItem keyItem)
     {
         if (Plugin.Randomizer == null) return PlayerData.HasItem(keyItem);
-        return PlayerData.Instance?.VariableSaveData.GetBool(GetSaveId(keyItem), false) == true;
+        return LocationIdsByMap.TryGetValue(keyItem, out long locationId) &&
+            CollectablePatcher.LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId) &&
+            PlayerData.Instance?.VariableSaveData.GetBool(saveId, false) == true;
     }
 
     private static bool AddItemToPlayer(KeyItem keyItem)
     {
-        if (Plugin.Randomizer != null)
+        if (Plugin.Randomizer != null &&
+            LocationIdsByMap.TryGetValue(keyItem, out long locationId) &&
+            CollectablePatcher.LocationSaveIdsByLocationId.TryGetValue(locationId, out string saveId))
         {
-            PlayerData.Instance?.VariableSaveData.SetBool(GetSaveId(keyItem), true);
+            if (PlayerData.Instance?.VariableSaveData.GetBool(saveId, false) == true) return false;
 
-            long locationId = GetLocationId(keyItem);
-            if (locationId > 0 &&
-                Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) == true &&
+            Plugin.Randomizer.MarkLocationChecked(locationId);
+            PlayerData.Instance?.VariableSaveData.SetBool(saveId, true);
+            if (Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out var name, out var desc) == true &&
                 CollectablePatcher.KeyItemsByItemId.TryGetValue(itemId, out KeyItem ki))
             {
+                ki = CollectablePatcher.ConvertProgressiveItems(ki);
+                if (ki == KeyItem.None) return false;
                 return PlayerData.AddItemToPlayer(ki).success;
             }
         }
@@ -228,16 +223,13 @@ public class ZaramondusPatcher
 
     private static void OpenPopupOverlay(KeyItem keyItem, bool firstTime)
     {
-        if (Plugin.Randomizer != null)
+        if (Plugin.Randomizer != null &&
+            LocationIdsByMap.TryGetValue(keyItem, out long locationId) &&
+            Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out string? name, out var desc) &&
+            CollectablePatcher.KeyItemsByItemId.TryGetValue(itemId, out KeyItem ki))
         {
-            long locationId = GetLocationId(keyItem);
-            if (locationId > 0 &&
-                Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out string? name, out var desc) &&
-                CollectablePatcher.KeyItemsByItemId.TryGetValue(itemId, out KeyItem ki))
-            {
-                keyItem = ki;
-                CollectablePatcher.CurrentItemDescriptionOverride = desc;
-            }
+            keyItem = ki;
+            CollectablePatcher.CurrentItemDescriptionOverride = desc;
         }
         Collectable.OpenPopupOverlay(keyItem, firstTime);
         CollectablePatcher.CurrentItemDescriptionOverride = null;
