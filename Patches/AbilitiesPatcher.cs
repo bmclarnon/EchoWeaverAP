@@ -132,6 +132,12 @@ public class AbilitiesPatcher
 
             __instance.RemoveAbility(Ability.WallJump);
             __instance.RemoveAbility(Ability.DoubleJump);
+
+            if (PlayerData.LoopCount == 1)
+            {
+                // Disable a popup in Advanced Research when recalling the glaive.
+                PlayerData.Instance?.VariableSaveData.SetBool("hasSeenRecallOverlayInRecallTut", true);
+            }
         }
     }
 
