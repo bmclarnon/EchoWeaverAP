@@ -60,7 +60,7 @@ public class CollectablePatcher
     /// <summary>
     /// Converts progressive items to the next KeyItem to receive.
     /// </summary>
-    private static KeyItem ConvertProgressiveItems(KeyItem keyItem)
+    internal static KeyItem ConvertProgressiveItems(KeyItem keyItem)
     {
         if (s_progressiveItems.TryGetValue(keyItem, out KeyItem[] items))
         {
@@ -1038,7 +1038,21 @@ public class CollectablePatcher
         {0x402, "/Marrow-to-Church Connection/Pickups/Time Upgrade Collectable/c9c8bf2c"},
         {0x403, "/Central Island/Pickups/Time Upgrade Collectable/ed9784dd"},
 
-        // 0x500 (Z's shop) are handled by ZaramondusPatcher.
+        // Z's shop (handled by ZaramondusPatcher)
+        {0x500, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfTunnels}"},
+        {0x501, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfTunnels}"},
+        {0x502, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfSurface}"},
+        {0x503, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfSurface}"},
+        {0x504, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfLake}"},
+        {0x505, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfLake}"},
+        {0x506, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfUpperChurch}"},
+        {0x507, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfUpperChurch}"},
+        {0x508, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfLowerChurch}"},
+        {0x509, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfLowerChurch}"},
+        {0x50a, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfSky}"},
+        {0x50b, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfSky}"},
+        {0x50c, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.MapOfSpillways}"},
+        {0x50d, $"/{MyPluginInfo.PLUGIN_NAME}/Shop/{KeyItem.SecretsMapOfSpillways}"},
 
         // Randomizer-specific locations
         {0x600, $"/{MyPluginInfo.PLUGIN_NAME}/Pickups/Start Room Collectable"},
