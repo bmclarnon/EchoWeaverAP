@@ -142,7 +142,9 @@ class GameData(string roomSeed, int slot, Dictionary<string, object?> slotData, 
         {
             if (_warpBooks == null && GetSetting<object>("warpBooks", null) is JToken t)
             {
-                _warpBooks = t.ToObject<(WarpBook, WarpDestination)[]>();
+                JsonSerializer serializer = new();
+                serializer.Converters.Add(new TupleConverter());
+                _warpBooks = t.ToObject<(WarpBook, WarpDestination)[]>(serializer);
             }
             return _warpBooks ?? [];
         }
