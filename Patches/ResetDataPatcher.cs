@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using EchoWeaverAP.Randomizer;
 using HarmonyLib;
-using UnityEngine;
 
 namespace EchoWeaverAP.Patches;
 
@@ -26,7 +24,7 @@ public class ResetDataPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version version) && version >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static void Postfix(int _slot)
@@ -46,7 +44,7 @@ public class ResetDataPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+            return Plugin.Version < Plugin.V1_1;
         }
 
         static IEnumerable<MethodBase> TargetMethods()

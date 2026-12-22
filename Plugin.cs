@@ -8,6 +8,7 @@ using BepInEx;
 using BepInEx.Logging;
 using EchoWeaverAP.Randomizer;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.CrashReportHandler;
 
 namespace EchoWeaverAP;
@@ -16,7 +17,10 @@ namespace EchoWeaverAP;
 [BepInProcess("Echo Weaver.exe")]
 public class Plugin : BaseUnityPlugin
 {
+    internal static readonly Version V1_1 = new(1, 1);
+
     internal static new ManualLogSource? Logger;
+    internal static Version? Version;
     internal static IRandomizer? Randomizer { get; private set; }
 
     private void Awake()
@@ -31,6 +35,10 @@ public class Plugin : BaseUnityPlugin
         CrashReportHandler.logBufferSize = 0;
         Logger?.LogInfo("Unity Cloud Diagnostics exception capture disabled");
 
+        if (Version.TryParse(Application.version, out Version v))
+        {
+            Version = v;
+        }
         Randomizer =
 #if PLANDOMIZER
             new Plandomizer();
