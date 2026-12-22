@@ -157,7 +157,7 @@ public class CreditsPatcher
                 return credits;
             }
 
-            if (!CreditsScene.FromGameEnd || Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1))
+            if (!CreditsScene.FromGameEnd || Plugin.Version >= Plugin.V1_1)
             {
                 return credits.Insert(insertPosition, RandomizerCreditsPrefix + RandomizerCreditsSuffix);
             }
@@ -244,7 +244,7 @@ public class CreditsPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -326,7 +326,7 @@ public class CreditsPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static void Postfix(ref object __result)

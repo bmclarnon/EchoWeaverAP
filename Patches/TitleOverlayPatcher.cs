@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
-using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -47,7 +46,7 @@ public class TitleOverlayPatcher
             {
                 if (baseOverlay is TitleOverlay overlay)
                 {
-                    if (Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1))
+                    if (Plugin.Version >= Plugin.V1_1)
                     {
                         ResetFileSelectPanelColor(overlay);
                     }
@@ -78,7 +77,7 @@ public class TitleOverlayPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -106,7 +105,7 @@ public class TitleOverlayPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -131,7 +130,7 @@ public class TitleOverlayPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -156,7 +155,7 @@ public class TitleOverlayPatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -181,7 +180,7 @@ public class TitleOverlayPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v < new Version(1, 1);
+            return Plugin.Version < Plugin.V1_1;
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
@@ -222,7 +221,7 @@ public class TitleOverlayPatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v < new Version(1, 1);
+            return Plugin.Version < Plugin.V1_1;
         }
 
         static void Postfix(TitleOverlay __instance, GameObject _newSelection)

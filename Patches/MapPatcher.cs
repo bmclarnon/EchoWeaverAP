@@ -229,7 +229,7 @@ public class MapPatcher
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
-            s_addCollectables = Version.TryParse(Application.version, out Version v) && v < new Version(1, 1);
+            s_addCollectables = Plugin.Version < Plugin.V1_1;
 
             var codeMatcher = new CodeMatcher(instructions);
             codeMatcher.MatchForward(false,
@@ -340,7 +340,7 @@ public class MapPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -374,7 +374,7 @@ public class MapPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -450,7 +450,7 @@ public class MapPatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static void Prefix(RectTransform ___container, bool ___hasPopulatedMap)
@@ -502,7 +502,7 @@ public class MapPatcher
     {
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static MethodBase TargetMethod()
@@ -562,7 +562,7 @@ public class MapPatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static void Postfix(TimeTrialPlinth __instance)

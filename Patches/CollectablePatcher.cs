@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -540,7 +539,7 @@ public class CollectablePatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version v) && v >= new Version(1, 1);
+            return Plugin.Version >= Plugin.V1_1;
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -587,7 +586,7 @@ public class CollectablePatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+            return Plugin.Version < Plugin.V1_1;
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -657,7 +656,7 @@ public class CollectablePatcher
 
         static bool Prepare()
         {
-            return Version.TryParse(Application.version, out Version version) && version < new Version(1, 1);
+            return Plugin.Version < Plugin.V1_1;
         }
 
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -945,8 +944,7 @@ public class CollectablePatcher
         {0x101, "/Central Island/Pickups/Calcified Enth Collectable/1fa89c87"},
         {0x102, "/Lake Tower - West/Pickups/Time Trial Plinth/3807ee46"},
         {0x103, "/Above Center Island/Pickups/Calcified Enth Collectable/a1438f01"},
-        {0x104, (Version.TryParse(Application.version, out Version v) && v < new Version(1, 1))
-            ? "receivedNovaLakeReward" : "pickedUpNovaLakeRewardEnth"},
+        {0x104, Plugin.Version < Plugin.V1_1 ? "receivedNovaLakeReward" : "pickedUpNovaLakeRewardEnth"},
         {0x105, "/Crumble Blocks Intro/Pickups/Calcified Enth Collectable/3a945459"},
         {0x106, "/Lake Tower - Central Interior/Pickups/Time Trial Plinth/d3c03d06"},
         {0x107, "/East Shore/Pickups/Calcified Enth Collectable/199e3a07"},
@@ -992,8 +990,7 @@ public class CollectablePatcher
         {0x12f, "/Tree Hopping Lower Area 3/Pickups/Time Trial Plinth/af2899b6"},
         {0x130, "/Tree Hopping Lower Area 3/Pickups/Calcified Enth Collectable/aecfbb27"},
         {0x131, "/Sky Tippy Top/Pickups/Time Trial Plinth/5b84bdbc"},
-        {0x132, (Version.TryParse(Application.version, out v) && v < new Version(1, 1))
-            ? "gotRewardForMendingPrototypeNodeRift" : "pickedUpPrototypeNodeRiftEnth"},
+        {0x132, Plugin.Version < Plugin.V1_1 ? "gotRewardForMendingPrototypeNodeRift" : "pickedUpPrototypeNodeRiftEnth"},
         {0x133, "/Very Bottom - Deck 7/Pickups/Calcified Enth Collectable/a63b882b"},
         
         // Remnant of a Weaver locations
