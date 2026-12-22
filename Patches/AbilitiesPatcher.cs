@@ -120,6 +120,34 @@ public class AbilitiesPatcher
     }
 
     /// <summary>
+    /// Disables all AbilityInteractables, which grant abilities to the player.
+    /// </summary>
+    // AbilityInteractable is believed to be unused, but better safe than sorry.
+    [HarmonyPatch(typeof(AbilityInteractable))]
+    [HarmonyPatch("allowedToInteract", MethodType.Getter)]
+    public static class AbilityInteractable_allowedToInteract_Patch
+    {
+        static void Postfix(ref bool __result)
+        {
+            if (Plugin.Randomizer is not null) __result = false;
+        }
+    }
+
+    /// <summary>
+    /// Disables extracting abilities from Weaver13NPC.
+    /// </summary>
+    // Weaver13NPC is believed to be unused, but better safe than sorry.
+    [HarmonyPatch(typeof(Weaver13NPC))]
+    [HarmonyPatch(nameof(Weaver13NPC.HasBeenExtracted), MethodType.Getter)]
+    public static class Weaver13NPC_HasBeenExtracted_Patch
+    {
+        static void Postfix(ref bool __result)
+        {
+            if (Plugin.Randomizer is not null) __result = true;
+        }
+    }
+
+    /// <summary>
     /// Removes starting abilities that are managed via KeyItems.
     /// </summary>
     [HarmonyPatch(typeof(GameManager))]
@@ -632,6 +660,39 @@ public class AbilitiesPatcher
                 .AddLabels([end]);
 
             return codeMatcher.Instructions();
+        }
+    }
+
+    /// <summary>
+    /// Prevents PlayerController.PerformJump from granting KeyItem.DoubleJump.
+    /// </summary>
+    [HarmonyPatch]
+    public static class PlayerController_PerformJump_Patch
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            foreach (var method in AccessTools.GetDeclaredMethods(typeof(PlayerController)))
+            {
+                if (method.Name.Contains("<PerformJump>b__"))
+                {
+                    yield return method;
+                }
+            }
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var codeMatcher = new CodeMatcher(instructions);
+            codeMatcher.MatchForward(true,
+                new CodeMatch(OpCodes.Ldc_I4_S, (sbyte)KeyItem.DoubleJump),
+                new CodeMatch(OpCodes.Call, AccessTools.Method(typeof(GameManager), nameof(GameManager.GiveKeyItemToPlayer))))
+                .Repeat(matcher => matcher.SetAndAdvance(OpCodes.Call, AccessTools.Method(typeof(PlayerController_PerformJump_Patch), nameof(GiveKeyItemToPlayer))));
+            return codeMatcher.Instructions();
+        }
+
+        private static void GiveKeyItemToPlayer(KeyItem keyItem)
+        {
+            if (Plugin.Randomizer is null) GameManager.GiveKeyItemToPlayer(keyItem);
         }
     }
 
