@@ -266,6 +266,12 @@ public class CollectablePatcher
     /// </summary>
     private static bool SetLocationCheckedRemotely(string saveId)
     {
+        // Plinths rewards are recorded with a different id.
+        if (saveId.Contains("Time Trial Plinth"))
+        {
+            saveId = "hasGivenPlinthRewardForID-" + saveId;
+        }
+
         // Ignore the request if the location has already been checked.
         if (PlayerData.Instance?.VariableSaveData.GetBool(saveId, false) == true) return false;
 

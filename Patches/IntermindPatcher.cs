@@ -28,6 +28,8 @@ public class IntermindPatcher
             "/Starting Room/Triggers/shortcut reminder (1)/Intermind Narrator Dialogue Trigger/e9700511",
             // Spillways pit.
             "/Spillways Central Pit/Triggers/Intermind Narrator Dialogue Trigger/224c7946",
+            // Lake nudge.
+            "hasSeenIntermindReservoirNudge",
         ];
 
         static void Postfix()

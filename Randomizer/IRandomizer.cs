@@ -32,6 +32,11 @@ public interface IRandomizer
     event Action<long>? OnLocationCheckedRemotely;
 
     /// <summary>
+    /// Fires when the goal has been achieved and the game is over.
+    /// </summary>
+    event Action? OnGoalAchieved;
+
+    /// <summary>
     /// Fires when a DeathLink event has been received and the player should be killed.
     /// </summary>
     event Action? OnDeathLinkReceived;

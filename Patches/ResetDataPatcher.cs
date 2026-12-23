@@ -32,6 +32,7 @@ public class ResetDataPatcher
             if (_slot == 0)
             {
                 Plugin.Randomizer?.Reset();
+                CreditsPatcher.ResetTimer();
             }
         }
     }
@@ -72,6 +73,7 @@ public class ResetDataPatcher
                         new CodeInstruction(OpCodes.Dup),
                         new CodeInstruction(OpCodes.Brfalse, skip),
                         new CodeInstruction(OpCodes.Callvirt, AccessTools.Method(typeof(IRandomizer), nameof(IRandomizer.Reset))),
+                        CodeInstruction.Call(typeof(CreditsPatcher), nameof(CreditsPatcher.ResetTimer)),
                         new CodeInstruction(OpCodes.Br, end),
                         new CodeInstruction(OpCodes.Pop).WithLabels([skip]))
                     .AddLabels([end]);

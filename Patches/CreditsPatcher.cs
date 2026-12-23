@@ -19,6 +19,8 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class CreditsPatcher
 {
+    private const string EndingLocationsChecked = $"/{MyPluginInfo.PLUGIN_NAME}/Stats/EndingLocationsChecked";
+
     private static float s_loopStartTime = 0;
 
     private static readonly HashSet<KeyItem> s_trackedKeyItems = [
@@ -43,11 +45,18 @@ public class CreditsPatcher
         if (Plugin.Randomizer == null) return;
 
         PlayerData.OnItemAdded += OnItemAdded;
+        Plugin.Randomizer.OnGoalAchieved += OnGoalAchieved;
     }
 
     private static void OnDestroy()
     {
         PlayerData.OnItemAdded -= OnItemAdded;
+        Plugin.Randomizer?.OnGoalAchieved -= OnGoalAchieved;
+    }
+
+    internal static void ResetTimer()
+    {
+        s_loopStartTime = 0;
     }
 
     // Stores the times at which key items were obtained.
@@ -56,6 +65,15 @@ public class CreditsPatcher
         if (s_trackedKeyItems.Contains(keyItem))
         {
             PlayerData.Instance?.VariableSaveData.SetString($"/{MyPluginInfo.PLUGIN_NAME}/Stats/{keyItem}", ElapsedTime.ToString("0.###", CultureInfo.InvariantCulture));
+        }
+    }
+
+    // Stores the number of checked locations before all locations are unlocked.
+    private static void OnGoalAchieved()
+    {
+        if (PlayerData.Instance?.VariableSaveData.HasKey(EndingLocationsChecked) == false)
+        {
+            PlayerData.Instance.VariableSaveData.SetInt(EndingLocationsChecked, Plugin.Randomizer!.CheckedLocations);
         }
     }
 
@@ -171,7 +189,8 @@ public class CreditsPatcher
                 sb.Append(RandomizerCreditsPrefix);
                 sb.Append("space\nspace\nspace\nspace\nspace\n");
 
-                sb.Append($"credits_h2\tCollection Rate       {Plugin.Randomizer.CheckedLocations} / {Plugin.Randomizer.TotalLocations}\n");
+                int checkedLocations = PlayerData.Instance?.VariableSaveData.GetInt(EndingLocationsChecked, 0) ?? 0;
+                sb.Append($"credits_h2\tCollection Rate       {checkedLocations} / {Plugin.Randomizer.TotalLocations}\n");
                 sb.Append($"credits_h2\tTotal Time            {FormatTime(ElapsedTime, true)}\n");
                 sb.Append($"credits_h2\tCycles                    {PlayerData.LoopCount.ToString(CultureInfo.InvariantCulture)}\n");
                 sb.Append($"credits_h2\tDeaths                    {PlayerData.DeathCount.ToString(CultureInfo.InvariantCulture)}\n");
@@ -334,7 +353,7 @@ public class CreditsPatcher
             if (Plugin.Randomizer is null) return;
 
             var breakdown = (PlayerData.CompletionBreakdown)__result;
-            breakdown.GrandTotal = (float)Plugin.Randomizer.CheckedLocations / Math.Max(Plugin.Randomizer.TotalLocations, 1);
+            breakdown.GrandTotal = 100f * Plugin.Randomizer.CheckedLocations / Math.Max(Plugin.Randomizer.TotalLocations, 1);
             __result = breakdown;
         }
     }
