@@ -18,6 +18,7 @@ public class Plandomizer : IRandomizer
     public bool Initialized => _gameData != null && _starterItems != null;
     public event Action? OnInitialized { add { } remove { } }
     public event Action<long>? OnLocationCheckedRemotely { add { } remove { } }
+    public event Action? OnGoalAchieved;
     public event Action? OnDeathLinkReceived { add { } remove { } }
     public int SeedHuntGoal => _gameData?.Goal == Goal.SeedHunt ? _gameData?.SeedHuntGoal ?? 0 : 0;
     public int CheckedLocations => PlayerData.Instance?.VariableSaveData.GetInt(CheckedLocationsKey, 0) ?? 0;
@@ -148,6 +149,7 @@ public class Plandomizer : IRandomizer
         if (goal == _gameData?.Goal)
         {
             Plugin.Logger!.LogInfo("Game goal completed!");
+            OnGoalAchieved?.Invoke();
         }
     }
 

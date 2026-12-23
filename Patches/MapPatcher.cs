@@ -514,7 +514,7 @@ public class MapPatcher
         {
             if (Plugin.Randomizer is null) return true;
 
-            ___image.enabled = PlayerData.Instance?.VariableSaveData.GetBool(___PlinthFullSaveID, false) == false && (
+            ___image.enabled = PlayerData.Instance?.VariableSaveData.GetBool($"hasGivenPlinthRewardForID-{___PlinthFullSaveID}", false) == false && (
                 PlayerData.HasItem(KeyItem.MapOfChurchElevator) ||
                 (TryGetSecretsMap(___PlinthFullSaveID, out KeyItem map) && PlayerData.HasItem(map)) ||
                 MapCollectableMarker.HasBeenSeen(___PlinthFullSaveID));

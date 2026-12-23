@@ -213,9 +213,6 @@ public class SeedHuntPatcher
                 CreateSayAction(graph, [
                     new space.SayInfo { Statement = { textID = $"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_1" } },
                     new space.SayInfo { Statement = { textID = $"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_2" } },
-                ]),
-                CreateAnimateAction(graph, "Speakers/Intermind", "Stunned", loop: true),
-                CreateSayAction(graph, [
                     new space.SayInfo { Statement = { textID = $"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_3" } },
                 ]),
             ]);
@@ -267,12 +264,6 @@ public class SeedHuntPatcher
                 CreateIvoStageGeq(graph, 1),
             ];
             s_conditionsRef(seedHuntRoot)[^1] = conditionList;
-
-            // 71 - nonverbal-nod
-            // 81 grump-enough
-            // 82 grump-bah
-            // 144 nonverbal-point-multiple
-            // 145 nonverbal-nod-point
 
             var nonverbal = CreateActionNode(graph, [
                 CreateAnimateAction(graph, "Speakers/Ivo", "nonverbal-point-multiple"),
@@ -406,7 +397,7 @@ public class SeedHuntPatcher
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_3_1"] = ("Took you long enough! How hard is it to find a few seeds?", "Ivo", "Ivo");
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_1"] = ("You come bearing the seeds. It is greatly appreciated.", "Ivo", "Ivo");
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_2"] = ("Such a bountiful harvest. Dried and pressed and mixed with a pinch of salt, these make a delectable vinaigrette.", "Ivo", "Ivo");
-            _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_3"] = ("All that for a salad?!", "Narrator", "Narrator");
+            _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_4_3"] = ("all that for a salad?!", "Narrator", "Narrator");
         }
     }
 }

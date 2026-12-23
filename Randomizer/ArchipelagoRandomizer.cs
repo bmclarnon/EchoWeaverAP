@@ -25,6 +25,7 @@ public class ArchipelagoRandomizer : IRandomizer
     public bool Initialized { get { return _gameData != null; } }
     public event Action? OnInitialized;
     public event Action<long>? OnLocationCheckedRemotely;
+    public event Action? OnGoalAchieved;
     public event Action? OnDeathLinkReceived;
     public int SeedHuntGoal => _gameData?.Goal == Goal.SeedHunt ? _gameData?.SeedHuntGoal ?? 0 : 0;
     public int CheckedLocations => _gameData?.LocallyCheckedLocations.Union(_gameData.RemotelyCheckedLocations).Count(_gameData.ScoutedLocations.ContainsKey) ?? 0;
@@ -360,6 +361,7 @@ public class ArchipelagoRandomizer : IRandomizer
         if (goal == _gameData?.Goal)
         {
             _gameData.GoalAchieved = true;
+            OnGoalAchieved?.Invoke();
             _session?.SetGoalAchieved();
         }
     }
