@@ -228,7 +228,7 @@ public class ZaramondusPatcher
             Plugin.Randomizer.TryPeekLocation(locationId, out long itemId, out var importance, out string? name, out var desc) &&
             CollectablePatcher.KeyItemsByItemId.TryGetValue(itemId, out KeyItem ki))
         {
-            keyItem = ki;
+            keyItem = CollectablePatcher.ConvertProgressiveItems(ki);
             CollectablePatcher.CurrentItemDescriptionOverride = desc;
         }
         Collectable.OpenPopupOverlay(keyItem, firstTime);

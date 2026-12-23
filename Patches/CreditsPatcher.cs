@@ -285,6 +285,7 @@ public class CreditsPatcher
             string charWidth = ___printedCharWidth.ToString("0.##", CultureInfo.InvariantCulture);
             ___cursor?.text = $"<mspace={charWidth}>█";
 
+            int checkedLocations = PlayerData.Instance?.VariableSaveData.GetInt(EndingLocationsChecked, 0) ?? 0;
             using (UnsafeGenericPool<StringBuilder>.Get(out StringBuilder sb))
             {
                 sb.Clear();
@@ -294,7 +295,7 @@ public class CreditsPatcher
                     sb,
                     lineWidth,
                     label.Invoke(null, ["SYS_STATUS_COLLECTION_RATE", "Collection Rate"]),
-                    $"{Plugin.Randomizer.CheckedLocations}/{Plugin.Randomizer.TotalLocations}"
+                    $"{checkedLocations}/{Plugin.Randomizer.TotalLocations}"
                 ]);
                 sb.Append("</color>");
                 appendLine.Invoke(__instance, [sb, lineWidth, label.Invoke(null, ["SYS_STATUS_TOTAL_TIME", "Total Time"]), FormatTime(ElapsedTime)]);

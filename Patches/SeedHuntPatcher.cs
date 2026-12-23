@@ -389,7 +389,7 @@ public class SeedHuntPatcher
         {
             if (Plugin.Randomizer == null) return;
 
-            _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_0_1"] = ("Give. Seeds.", "Ivo", "Ivo");
+            _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_0_1"] = ("Give. . . Seeds.", "Ivo", "Ivo");
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_1_1"] = ("So many seeds! For me?", "Ivo", "Ivo");
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_1_2"] = ("Thank you, weaver. I am very happy!", "Ivo", "Ivo");
             _mapping[$"{MyPluginInfo.PLUGIN_NAME.ToUpper()}_SEEDHUNT_IVO_2_1"] = ("Ah, you found my seeds. I hope it wasn't too much trouble.", "Ivo", "Ivo");
