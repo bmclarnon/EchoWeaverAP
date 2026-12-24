@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) 2026 The EchoWeaverAP Authors
 
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -229,6 +230,216 @@ public class TitleOverlayPatcher
             if (Plugin.Randomizer == null) return;
             s_buttonBackingRef(__instance)?.GetComponent<CanvasRenderer>()?.SetColor(
                 _newSelection.name == "play" && !Plugin.Randomizer.Initialized ? Disabled : Color.white);
+        }
+    }
+
+    /// <summary>
+    /// Encodes collected key items in SaveSlotSummary.PercentComplete.
+    /// </summary>
+    [HarmonyPatch(typeof(PlayerData))]
+    [HarmonyPatch(nameof(PlayerData.BuildSlotSummary))]
+    public static class PlayerData_BuildSlotSummary_Patch
+    {
+        static bool Prepare()
+        {
+            return Plugin.Version >= Plugin.V1_1;
+        }
+
+        static void Postfix(PlayerData __instance, Dictionary<KeyItem, int>? ___keyItems, ref object __result)
+        {
+            if (Plugin.Randomizer is null || __instance.VariableSaveData is null || ___keyItems is null) return;
+
+            // The PercentComplete field is not used by FileSelectSlot or the randomizer-modified CompletionBreakdownUI;
+            // we can therefore reuse it to pass 32 bits of item collection stats to RandomizerSaveSlotDecorator.
+            var result = (SaveSlotSummary)__result;
+            if (__instance.VariableSaveData.HasKey(CreditsPatcher.ElapsedTimeKey))
+            {
+                result.PercentComplete = (int)RandomizerSaveSlotDecorator.BuildCollectedItems(___keyItems);
+                __result = result;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds a RandomizerSaveSlotDecorator to randomizer save slots.
+    /// </summary>
+    [HarmonyPatch]
+    public static class FileSelectSlot_Bind_Patch
+    {
+        static bool Prepare()
+        {
+            return Plugin.Version >= Plugin.V1_1;
+        }
+
+        static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(AccessTools.TypeByName(nameof(FileSelectSlot)), nameof(FileSelectSlot.Bind));
+        }
+
+        static void Postfix(object __instance, object _summary)
+        {
+            var instance = (FileSelectSlot)__instance;
+            if (!instance.TryGetComponent(out RandomizerSaveSlotDecorator decorator))
+            {
+                decorator = instance.gameObject.AddComponent<RandomizerSaveSlotDecorator>();
+            }
+            decorator.Items = (RandomizerSaveSlotDecorator.CollectedItems)((SaveSlotSummary)_summary).PercentComplete;
+        }
+    }
+
+    /// <summary>
+    /// Adds randomizer info to a FileSelectSlot.
+    /// </summary>
+    private class RandomizerSaveSlotDecorator : MonoBehaviour
+    {
+        [Flags]
+        public enum CollectedItems : int
+        {
+            None = 0,
+            Glaive = 1 << 0,
+            Rupture = 1 << 1,
+            RevelationOfFolding = 1 << 2,
+            RevelationOfNexus = 1 << 3,
+            RevelationOfAmplification = 1 << 4,
+            RevelationOfTwinSight = 1 << 5,
+            RevelationOfUnbinding = 1 << 6,
+            DoubleJump = 1 << 7,
+            WallJump = 1 << 8,
+            Grapple = 1 << 9,
+            Glide = 1 << 10,
+            ThePath = 1 << 12,
+            Plandomizer = 1 << 30,  // Indicates this is a Plandomizer seed.
+            Randomized = 1 << 31,  // Indicates this is a randomized save slot.
+        }
+
+        private static readonly (KeyItem, CollectedItems)[] s_collectedItems = [
+            (KeyItem.DoubleJump, CollectedItems.DoubleJump),
+            (KeyItem.Reach, CollectedItems.WallJump),
+            (KeyItem.Grapple, CollectedItems.Grapple),
+            (KeyItem.GlaiveRecall, CollectedItems.Glaive),
+            (KeyItem.RecallImpulse, CollectedItems.Rupture),
+            (KeyItem.GlaiveWarp, CollectedItems.RevelationOfFolding),
+            (KeyItem.LinkingRoom, CollectedItems.RevelationOfNexus),
+            (KeyItem.WeaverOverclock, CollectedItems.RevelationOfAmplification),
+            (KeyItem.GlaiveInfusion, CollectedItems.RevelationOfTwinSight),
+            (KeyItem.MendTime, CollectedItems.RevelationOfUnbinding),
+            (KeyItem.MazeLang, CollectedItems.ThePath),
+            (KeyItem.InPlaceRecall, CollectedItems.Glide),
+        ];
+
+        public static CollectedItems BuildCollectedItems(Dictionary<KeyItem, int> keyItems)
+        {
+            var collectedItems = CollectedItems.Randomized;
+            if (Plugin.Randomizer is Plandomizer) collectedItems |= CollectedItems.Plandomizer;
+            foreach ((KeyItem ki, CollectedItems ci) in s_collectedItems)
+            {
+                if (keyItems.TryGetValue(ki, out var count) && count > 0)
+                {
+                    collectedItems |= ci;
+                }
+            }
+            return collectedItems;
+        }
+
+        private static readonly Color s_collectedColor = new(1f, 1f, 1f, 1f);
+        private static readonly Color s_uncollectedColor = new(0.5f, 0.5f, 0.5f, 0.4f);
+
+        private readonly Dictionary<CollectedItems, Image> _images = [];
+        private GameObject? _archipelago;
+        private GameObject? _plandomizer;
+        private GameObject? _collectedItems;
+
+        public CollectedItems Items
+        {
+            get; set
+            {
+                field = value;
+                UpdateImages();
+            }
+        } = CollectedItems.None;
+
+        void Start()
+        {
+            // Add indicator for game type (none, Archipelago, or Plandomizer).
+            GameObject gameType = new("Game Type", typeof(RectTransform));
+            gameType.transform.SetParent(transform, false);
+            var rectTransform = gameType.GetComponent<RectTransform>();
+            rectTransform.anchorMin = rectTransform.anchorMax = rectTransform.pivot = new Vector2(0f, 0.5f);
+            rectTransform.anchoredPosition = new Vector2(15f, 53f);
+            rectTransform.localScale = new Vector3(0.45f, 0.45f, 0.45f);
+
+            _archipelago = new("Archipelago", typeof(Image));
+            _archipelago.transform.SetParent(gameType.transform, false);
+            _archipelago.GetComponent<Image>().sprite = CollectablePatcher.GetArchipelagoSprite(true);
+
+            _plandomizer = new("Plandomizer", typeof(Image));
+            _plandomizer.transform.SetParent(gameType.transform, false);
+            _plandomizer.GetComponent<Image>().sprite = CollectablePatcher.GetArchipelagoSprite(false);
+
+            // Add indicator for collected items.
+            _collectedItems = new("Collected Items", typeof(CanvasGroup), typeof(ContentSizeFitter), typeof(HorizontalLayoutGroup));
+            _collectedItems.transform.SetParent(transform, false);
+            var fitter = _collectedItems.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            rectTransform = _collectedItems.GetComponent<RectTransform>();
+            rectTransform.anchorMin = rectTransform.anchorMax = rectTransform.pivot = new Vector2(0f, 0.5f);
+            rectTransform.anchoredPosition = new Vector2(292f, -65f);
+
+            var layoutGroup = _collectedItems.GetComponent<HorizontalLayoutGroup>();
+            layoutGroup.spacing = -3f;
+            layoutGroup.childAlignment = TextAnchor.MiddleLeft;
+            layoutGroup.childForceExpandHeight = false;
+
+            AddImages(rectTransform);
+        }
+
+        private void AddImages(RectTransform parent)
+        {
+            foreach ((KeyItem ki, CollectedItems ci) in s_collectedItems)
+            {
+                GameObject obj = new(ki.ToString(), typeof(LayoutElement));
+                obj.transform.SetParent(parent, false);
+                var layoutElement = obj.GetComponent<LayoutElement>();
+                layoutElement.preferredHeight = 50f;
+                layoutElement.preferredWidth = 40f;
+
+                GameObject spriteObj = new("sprite", typeof(Image), typeof(AspectRatioFitter));
+                spriteObj.transform.SetParent(obj.transform, false);
+                var rectTransform = spriteObj.GetComponent<RectTransform>();
+                rectTransform.anchorMin = rectTransform.anchorMax = rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                rectTransform.anchoredPosition = Vector2.zero;
+                var image = spriteObj.GetComponent<Image>();
+                image.sprite = EchoWeaverAssetManager.GetKeyItemSprite(ki);
+                var aspectRatioFitter = spriteObj.GetComponent<AspectRatioFitter>();
+                aspectRatioFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                aspectRatioFitter.aspectRatio = image.sprite.rect.width / image.sprite.rect.height;
+
+                _images.Add(ci, image);
+            }
+
+            UpdateImages();
+        }
+
+        private void UpdateImages()
+        {
+            if ((Items & CollectedItems.Randomized) == 0)
+            {
+                _archipelago?.SetActive(false);
+                _plandomizer?.SetActive(false);
+                _collectedItems?.SetActive(false);
+                return;
+            }
+
+            bool plandomizer = (Items & CollectedItems.Plandomizer) != 0;
+            _archipelago?.SetActive(!plandomizer);
+            _plandomizer?.SetActive(plandomizer);
+
+            _collectedItems?.SetActive(true);
+            foreach ((CollectedItems ci, Image image) in _images)
+            {
+                image.color = (Items & ci) == 0 ? s_uncollectedColor : s_collectedColor;
+            }
         }
     }
 }

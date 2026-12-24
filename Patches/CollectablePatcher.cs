@@ -77,6 +77,16 @@ public class CollectablePatcher
     }
 
     /// <summary>
+    /// Returns a cached copy of the progression or filler Archipelago sprite.
+    /// </summary>
+    internal static Sprite GetArchipelagoSprite(bool progression)
+    {
+        return progression
+            ? LoadSprite("EchoWeaverAP.Resources.ArchipelagoProgression.png", 176, 176)
+            : LoadSprite("EchoWeaverAP.Resources.ArchipelagoFiller.png", 176, 176);
+    }
+
+    /// <summary>
     /// Replaces collectable sprite and pickup reward.
     /// </summary>
     [HarmonyPatch(typeof(ShakeAbsorbable))]
@@ -136,9 +146,8 @@ public class CollectablePatcher
                 {
                     KeyItem.IntermindSeparation => importance switch
                     {
-                        ItemImportance.Progression or ItemImportance.Useful or ItemImportance.Trap =>
-                            LoadSprite("EchoWeaverAP.Resources.ArchipelagoProgression.png", 176, 176),
-                        _ => LoadSprite("EchoWeaverAP.Resources.ArchipelagoFiller.png", 176, 176),
+                        ItemImportance.Progression or ItemImportance.Useful or ItemImportance.Trap => GetArchipelagoSprite(true),
+                        _ => GetArchipelagoSprite(false),
                     },
                     KeyItem.FracturedMemory =>
                         s_ivoSeed ??= Resources.FindObjectsOfTypeAll<SpriteAtlas>()

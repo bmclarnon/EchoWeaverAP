@@ -19,6 +19,7 @@ namespace EchoWeaverAP.Patches;
 /// </summary>
 public class CreditsPatcher
 {
+    internal const string ElapsedTimeKey = $"/{MyPluginInfo.PLUGIN_NAME}/Stats/ElapsedTime";
     private const string EndingLocationsChecked = $"/{MyPluginInfo.PLUGIN_NAME}/Stats/EndingLocationsChecked";
 
     private static float s_loopStartTime = 0;
@@ -96,13 +97,11 @@ public class CreditsPatcher
     [HarmonyPatch(typeof(PlayerData))]
     public static class PlayerData_Patch
     {
-        private const string ElapsedTimeKey = $"/{MyPluginInfo.PLUGIN_NAME}/Stats/ElapsedTime";
-
         [HarmonyPatch(nameof(PlayerData.OnBeforeSerialize))]
         [HarmonyPostfix]
         static void OnBeforeSerializePostfix(PlayerData __instance)
         {
-            if (Plugin.Randomizer is not null)
+            if (Plugin.Randomizer is not null && ElapsedTime > 0)
             {
                 string serialized = ElapsedTime.ToString("0.###", CultureInfo.InvariantCulture);
                 __instance.VariableSaveData.SetString(ElapsedTimeKey, serialized);
